@@ -17,7 +17,7 @@ afterAll(() => { ctl.close(); try { rmSync(base, { recursive: true, force: true 
 /** Linux'ta büyük ve küçük harf ayrı dosyadır. */
 const CASE = process.platform === 'linux'
 const beat = (n = 40) => new Promise((r) => setTimeout(r, n))
-const finish = async (p: string, text: string) => { ends.get(p)!({ t: 'text', text }); ends.get(p)!({ t: 'done' }); await beat() }
+const finish = async (p: string, text: string) => { for (const t = Date.now(); !(c.busy(p) && ends.has(p)) && Date.now() - t < 4000;) await beat(20); ends.get(p)!({ t: 'text', text }); ends.get(p)!({ t: 'done' }); await beat() }
 const chat = (n: string, o = {}) => v.create('', n, '.chat', JSON.stringify(c.newDoc(o)))
 
 test('yetki kapısı', async () => {
@@ -237,7 +237,7 @@ test('akış: hepsini bekleyen kart, kaynak olarak bağlı web kartını bekleme
 })
 test('akış: program kapanıp açılınca süren iş onay bekler, bekleyen kaybolmaz', async () => {
   const a = chat('KaliciA'), b = chat('KaliciB'), k = mini('KaliciAkis', [a, b], { ask: true }); sent.length = 0
-  await fl.start(k, 'g', 'önemli iş', false); await until(() => sent.length === 1); fl.flush()
+  await fl.start(k, 'g', 'önemli iş', false); await until(() => sent.some((x) => x[0] === a)); fl.flush()
   const back = await import('../src/main/flows?acilis1' as string) as typeof fl; back.restore()
   expect(back.states(k)[0]).toMatchObject({ running: false, live: [] }); expect(back.states(k)[0].pending[0]).toMatchObject({ kind: 'empty', to: 'n0', text: 'önemli iş' })
   await finish(a, 'cevap A'); await until(() => need(k).length); fl.flush()

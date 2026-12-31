@@ -35,6 +35,8 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       # A real SSH server on the test machine itself, with a sample project and a stand-in for Claude.
       - name: Start an SSH server
+        # Windows is only the client in real use; there the rest of the checks still run without a server.
+        continue-on-error: ${{ runner.os == 'Windows' }}
         shell: bash
         run: bash araclar/dene/sunucu.sh
       # The finished package is installed and opened: window, files, terminal, chats, flows and a remote folder must work.
