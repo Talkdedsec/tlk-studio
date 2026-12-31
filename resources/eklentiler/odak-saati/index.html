@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><style>body{font:14px system-ui;margin:24px;color:var(--ink);background:var(--card)}button,textarea{font:inherit;color:inherit;background:var(--up);border:1px solid var(--line);border-radius:8px;padding:8px 12px}#z{font-size:64px;font-variant-numeric:tabular-nums;margin:16px 0}</style>
+<div id="ad">Çalışma</div><div id="z">25:00</div><button id="b">Başlat</button> <button id="s">Sıfırla</button>
+<script>
+let son = 0, kalan = 25 * 60, is = true
+const yaz = () => { z.textContent = String(Math.floor(kalan / 60)).padStart(2, '0') + ':' + String(kalan % 60).padStart(2, '0'); ad.textContent = is ? 'Çalışma' : 'Ara'; b.textContent = son ? 'Duraklat' : 'Başlat' }
+setInterval(() => { if (!son) return; kalan = Math.max(0, Math.round((son - Date.now()) / 1000)); if (!kalan) { is = !is; kalan = (is ? 25 : 5) * 60; son = 0 } yaz() }, 250)
+b.onclick = () => { son = son ? 0 : Date.now() + kalan * 1000; yaz() }
+s.onclick = () => { son = 0; is = true; kalan = 25 * 60; yaz() }
+</script>

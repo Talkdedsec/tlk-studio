@@ -1,0 +1,375 @@
+import { LOC } from '@shared/dil'
+import * as accounts from './accounts'
+import { app, dialog, nativeTheme } from 'electron'
+import { randomBytes, timingSafeEqual } from 'crypto'
+import { existsSync, readFileSync, statSync } from 'fs'
+import { createServer, type Server as Http } from 'http'
+import { isAbsolute } from 'path'
+import type { ChatDoc, CanvasDoc, CanvasNode, Permission, Provider, Settings, VaultEntry } from '@shared/types'
+import { baseOf, dirOf, extOf, id } from '@shared/canvas'
+import { inside, members } from '@shared/flow'
+import { toolName } from '@shared/tools'
+import { NAMES } from '@shared/wallnames'
+import { isDoor, setDoor } from './far'
+import { isRemote } from './place'
+import { emit } from './bus'
+import { getSettings, setSettings } from './settings'
+import { models, providers } from './agents'
+import { keyOf, setKey, setOwn, webOn } from './servers'
+import * as browse from './browse'
+import * as chats from './chats'
+import * as files from './files'
+import * as flows from './flows'
+import * as granted from './granted'
+import * as fresh from './fresh'
+import { limits } from './limits'
+import { look } from './look'
+import * as skills from './skills'
+import * as terms from './terminals'
+import * as usage from './usage'
+import * as vault from './vault'
+// Yardımcının TLK Studio'yu yönettiği araçlar (MCP). Yalnız bu bilgisayardan, anahtarla ve sohbetin yetkisi kadar çalışır.
+const RANK: Record<Permission, number> = { read: 0, ask: 1, edits: 2, auto: 2.5, full: 3 }
+const tokens = new Map<string, string>(), byPath = new Map<string, string>()
+const FIXED = 47831
+let http: Http | null = null, port = 0
+interface Who { /** Ajan çağrıyı bıraktı. */ off?: AbortSignal; path: string; perm: Permission; key: string; /** Yardımcı ve dışarıdaki ajan: işi zaten programı yönetmek olduğu için daha az sorulur. */ all?: boolean }
+type Args = Record<string, any>
+interface Tool { d: string; p: Record<string, object>; need?: string[]; ro?: boolean; /** Sormadan önceki doğrulama: olmayacak iş kullanıcıya hiç sorulmaz. */ check?: (a: Args, w: Who) => unknown; risky?: (a: Args, w: Who) => string | false | Promise<string | false>; run: (a: Args, w: Who) => unknown }
+const S = (description: string) => ({ type: 'string', description }), N = (description: string) => ({ type: 'number', description }), L = (description: string) => ({ type: 'array', items: { type: 'string' }, description }), E = (of: string[], description: string) => ({ type: 'string', enum: of, description }), B = (description: string) => ({ type: 'boolean', description })
+const chat = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.chat')) throw new Error('Yol .chat ile bitmeli'); return s }
+const canvas = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.canvas')) throw new Error('Yol .canvas ile bitmeli'); return s }
+const SIZE: Record<string, [number, number]> = { chat: [420, 560], md: [340, 300], html: [420, 360], term: [560, 340], sketch: [600, 440] }
+const change = (p: string, f: (c: CanvasDoc) => void) => { const c = vault.canvasAt(p); f(c); vault.writeNow(p, JSON.stringify(c, null, 1)); emit({ type: 'file', path: p }) }
+/** Verilen yerin yakınındaki ilk boş alan. */
+export const spot = (c: CanvasDoc, w: number, h: number, by?: string) => {
+  const ns = c.nodes.filter((n) => n.type !== 'group'); if (!ns.length) return { x: 0, y: 0 }
+  const me = by ? ns.find((n) => n.file === by) : undefined, x0 = me ? me.x + me.width + 24 : Math.min(...ns.map((n) => n.x)), y0 = me ? me.y : Math.min(...ns.map((n) => n.y))
+  for (let r = 0; r < 60; r++) for (let k = 0; k <= r; k++) for (const [i, j] of [[r, k], [k, r]]) { const x = x0 + i * 120, y = y0 + j * 120; if (!ns.some((n) => x < n.x + n.width + 24 && x + w + 24 > n.x && y < n.y + n.height + 24 && y + h + 24 > n.y)) return { x, y } }
+  return { x: Math.max(...ns.map((n) => n.x + n.width)) + 24, y: y0 }
+}
+const put = (c: CanvasDoc, a: { yol?: string; url?: string; x?: number; y?: number; w?: number; h?: number }, by?: string): CanvasNode => {
+  const old = c.nodes.find((n) => (a.yol ? n.file === a.yol : n.url === a.url)), [w, h] = [a.w ?? old?.width ?? SIZE[extOf(a.yol ?? '')]?.[0] ?? 640, a.h ?? old?.height ?? SIZE[extOf(a.yol ?? '')]?.[1] ?? 480]
+  if (old) { Object.assign(old, { x: a.x ?? old.x, y: a.y ?? old.y, width: w, height: h }); return old }
+  const at = a.x !== undefined && a.y !== undefined ? { x: a.x, y: a.y } : spot(c, w, h, by), n: CanvasNode = { id: id(), type: a.yol ? 'file' : 'link', ...(a.yol ? { file: a.yol } : { url: a.url }), ...at, width: w, height: h }
+  c.nodes.push(n); return n
+}
+const view = (es: VaultEntry[], d = 0): string => es.map((e) => '  '.repeat(d) + e.path + (e.dir ? '/' : '') + (e.link ? ` → ${e.link}` : '') + (e.children?.length ? '\n' + view(e.children, d + 1) : '')).join('\n')
+const group = (c: CanvasDoc, name: string) => { const g = c.nodes.find((n) => n.type === 'group' && n.atolye?.flow && (n.label === name || n.id === name)); if (!g) throw new Error(`${name} adlı akış yok`); return g }
+/** Akışta çalışacak sohbetler; motorla aynı kural: kartın ortası çerçevenin içindeyse akıştadır. */
+const crew = (c: CanvasDoc, g: CanvasNode) => members(c, g).flatMap((n) => (n.file?.endsWith('.chat') ? [n.file] : []))
+/** Onay sorulurken akışta olan sohbetler; sonradan eklenen sorulmadan çalışmaz. */
+const agreed = new WeakMap<Args, Set<string>>()
+const there = (p: unknown) => { const s = String(p ?? ''); if (!s || !existsSync(vault.abs(s))) throw new Error(`Böyle bir dosya ya da klasör yok: ${s || '(boş)'}`); return s }
+/** Klasör, sohbetin şu an çalıştığından başka bir projeye bağlıysa o projenin yolu. */
+const elsewhere = async (dir: string, w: Who) => { const to = vault.workdir(dir ? dir + '/x' : 'x'); return w.all || !w.path || to === getSettings().vault || to.toLowerCase() === (await chats.open(w.path)).cwd.toLowerCase() ? '' : to }
+const wider = async (path: string, w: Who) => { const p = await chats.permissionOf(path); return RANK[p] > RANK[w.perm] ? `${baseOf(path)} sohbeti bu sohbetten daha geniş yetkiyle çalışıyor` : false }
+
+/** Sohbetin durduğu tuvaller; ekranda açık olan başta. */
+const homesOf = async (w: Who) => { const on = getSettings().active, l = w.path ? (await vault.canvases()).filter((c) => { try { return vault.canvasAt(c).nodes.some((n) => n.file === w.path) } catch { return false } }) : []; return l.sort((a, b) => +(b === on) - +(a === on)) }
+const hereOf = async (w: Who) => { const l = await homesOf(w), on = getSettings().active; const c = l[0] ?? (on?.endsWith('.canvas') ? on : undefined); if (!c) throw new Error('Bu sohbet bir tuvalde değil, ekranda da tuval açık değil. tuval_ac ile tuval aç ya da tuval yolunu ver'); return c }
+/** Sohbetin kendi açtıkları; bunlara karışırken yeniden sorulmaz. */
+const born = new Map<string, Set<string>>()
+const mineToo = (w: Who, p: string) => p === w.path || !!born.get(w.key)?.has(p)
+const own = (w: Who, p: string) => { let s = born.get(w.key); if (!s) born.set(w.key, (s = new Set())); s.add(p) }
+/** Kart ya da çerçeve bu sohbetin koyduğu bir şey mi? */
+const cardMine = (w: Who, n: CanvasNode) => (n.file ? mineToo(w, n.file) : false) || !!born.get(w.key)?.has(n.id)
+const nameOf = (n: CanvasNode) => (n.file ? baseOf(n.file) : n.label ?? n.url ?? 'Kart')
+const flowsAt = (c: CanvasDoc, n: CanvasNode) => c.nodes.filter((g) => g.type === 'group' && g.atolye?.flow && inside(g, n))
+/** Kartı koyar; yeni koyduğu kart sohbetin kendi kartı sayılır. */
+const lay = (w: Who, c: CanvasDoc, a: Parameters<typeof put>[1]) => { const had = new Set(c.nodes.map((n) => n.id)), n = put(c, a, w.path); if (!had.has(n.id)) own(w, n.id); return n }
+
+const CV = S('.canvas dosyası; boşsa bulunduğun tuval'), PUT = S('Konulacağı .canvas; "burasi" bulunduğun tuval, yanına konur')
+const nodeIn = (c: CanvasDoc, k: unknown) => { const n = c.nodes.find((x) => x.id === k) ?? c.nodes.find((x) => x.file === k || x.url === k) ?? c.nodes.find((x) => x.type === 'group' && x.label === k); if (!n) throw new Error(`Tuvalde yok: ${k}`); return n }
+const card = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.html')) throw new Error('Yol .html ile bitmeli'); return s }
+const term = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.term')) throw new Error('Yol .term ile bitmeli'); return s }
+/** Terminal çıktısından renk ve imleç kodlarını atar. */
+export const plain = (t: string) => t.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]/g, '').replace(/\x1b[@-Z\\-_=>]/g, '').replace(/\r\n/g, '\n').replace(/[^\n]*\r(?!\n)/g, '').replace(/[\x00-\x08\x0b-\x1f]/g, '').replace(/\n{3,}/g, '\n\n').trim()
+
+/** Onay kartındaki metin; kesilirse bunu söyler, kullanıcı görmediğini onaylamaz. */
+const part = (v: unknown) => { const s = String(v ?? ''); return s.length > 6000 ? `${s.slice(0, 6000)}\n… ${s.length - 6000} karakter daha var` : s }
+/** Tarifin kendi başlığı atılır: içindeki başka ad, var olan bir becerinin yerine geçmesin. */
+const recipe = (v: unknown) => { const s = String(v ?? '').replace(/^\s*---[\s\S]*?\n---[ \t]*(\r?\n|$)/, '').trim(); if (!s || s.startsWith('---')) throw new Error('Tarif düz metin olmalı'); return s }
+/** Metnin bir parçasını değiştirir; belirsizse hiç dokunmaz. */
+export const patch = (t: string, a: Args) => {
+  const yeni = String(a.yeni ?? ''); if (!a.eski) return t + (t && !t.endsWith('\n') ? '\n' : '') + yeni
+  let eski = String(a.eski), put = yeni; if (!t.includes(eski) && t.includes('\r\n')) { const crlf = (x: string) => x.replace(/\r?\n/g, '\r\n'); eski = crlf(eski); put = crlf(yeni) }
+  const n = t.split(eski).length - 1; if (!n) throw new Error('eski metin dosyada yok; önce not_oku ile bak'); if (n > 1 && !a.hepsi) throw new Error(`eski metin ${n} yerde geçiyor; daha uzun yaz ya da hepsi: true ver`)
+  return t.split(eski).join(put)
+}
+
+const TOOLS: Record<string, Tool> = {
+  neredeyim: { ro: true, d: 'Bu sohbetin hangi tuvalde durduğunu, yanındaki kartları, ekranda açık olanı ve çalışma klasörünü verir.', p: {}, run: async (_a, w) => { const on = getSettings().active, l = await homesOf(w); return { sohbet: w.path || undefined, calisma_klasoru: w.path ? (await chats.open(w.path)).cwd : undefined, kasa: getSettings().vault, ekranda: on === 'ana:' ? 'Ana sayfa' : on, tuvaller: l.slice(0, 4).map((t) => ({ tuval: t, kartlar: vault.canvasAt(t).nodes.slice(0, 60).map((n) => ({ kimlik: n.id, tur: n.type, yol: n.file ?? n.url ?? n.label, x: n.x, y: n.y, w: n.width, h: n.height, ben: n.file === w.path || undefined })) })) } } },
+  sohbetler: { ro: true, d: 'Bütün sohbetlerin durumu: working çalışıyor, needs kullanıcıyı bekliyor, done bitti, error durdu.', p: {}, run: () => chats.list() },
+  sohbet_oku: { ro: true, d: 'Bir sohbetin son iletilerini okur.', p: { yol: S('.chat dosyası'), son: N('Kaç ileti (varsayılan 6)') }, need: ['yol'], run: async (a) => { const s = await chats.open(chat(a.yol)); return { durum: s.status, saglayici: s.doc.provider, model: s.doc.model, yetki: s.doc.permission, klasor: s.cwd, iletiler: s.doc.messages.slice(-Math.min(40, a.son ?? 6)).map((m) => ({ kim: m.role, metin: chats.answerOf(m).slice(0, 6000), hata: m.error })) } } },
+  sohbet_ac: { d: 'Yeni sohbet açar; ileti verilirse hemen işe başlatır.', p: { ad: S('Sohbetin adı'), klasor: S('Kasa klasörü, boşsa kök'), saglayici: S('claude, codex, gemini… boşsa varsayılan'), model: S('Model kimliği'), dusunme: S('low, medium, high…'), yetki: E(['read', 'ask', 'edits', 'full'], 'Ajanın yetkisi'), calisma_klasoru: S('Bilgisayardaki tam klasör yolu; boşsa kasa klasörüne bağlı proje'), talimat: S('Bu sohbetin kalıcı talimatı'), ileti: S('İlk ileti'), tuval: S('Konulacağı .canvas; "burasi" bulunduğun tuval, yanına konur') }, need: ['ad'],
+    risky: async (a, w) => { const to = a.calisma_klasoru || (await elsewhere(a.klasor ?? '', w)); return [RANK[(a.yetki ?? getSettings().permission) as Permission] > RANK[w.perm] && `Yeni sohbet daha geniş yetkiyle açılacak: ${a.yetki ?? getSettings().permission}`, to && `Yeni sohbet şu klasörde çalışacak: ${to}`].filter(Boolean).join('\n') || false },
+    run: async (a, w) => {
+      if (a.saglayici && !providers().some((p) => p.id === a.saglayici && p.found)) throw new Error(`${a.saglayici} bu bilgisayarda yok`)
+      const kin = a.saglayici ?? (w.path && !w.all ? (await chats.open(w.path)).doc.provider : undefined), doc: Partial<ChatDoc> = { ...(kin ? { provider: kin as Provider } : {}), ...(a.model ? { model: a.model } : {}), ...(a.dusunme ? { effort: a.dusunme } : {}), ...(a.yetki in RANK ? { permission: a.yetki } : {}), ...(a.talimat ? { instructions: a.talimat } : {}), ...(a.calisma_klasoru ? { cwd: a.calisma_klasoru } : {}) }
+      const p = vault.create(a.klasor ?? '', a.ad, '.chat', JSON.stringify(chats.newDoc(doc), null, 1)); emit({ type: 'vault' })
+      own(w, p); if (a.tuval) change(canvas(a.tuval), (c) => void lay(w, c, { yol: p }))
+      if (a.ileti) void chats.send(p, a.ileti, 'yz'); return { yol: p }
+    } },
+  sohbet_gonder: { d: 'Var olan sohbete ileti gönderir; çalışıyorsa sıraya girer.', p: { yol: S('.chat dosyası'), ileti: S('İleti') }, need: ['yol', 'ileti'], risky: (a, w) => wider(chat(a.yol), w), run: (a, w) => { if (a.yol === w.path) throw new Error('Kendine ileti gönderemezsin'); void chats.send(chat(a.yol), String(a.ileti), 'yz'); return 'Gönderildi' } },
+  sohbet_bekle: { ro: true, d: 'Sohbetler bitene ya da süre dolana kadar bekler, son cevaplarını verir. Bitmediyse yeniden çağır.', p: { yollar: L('.chat dosyaları'), saniye: N('En çok 45') }, need: ['yollar'], run: async (a) => { const ps = (a.yollar as string[]).map(chat), end = Date.now() + Math.min(45, a.saniye ?? 45) * 1000; const st = async () => Promise.all(ps.map((p) => chats.open(p))); let s = await st(); while (Date.now() < end && s.some((x) => x.status === 'working')) { await new Promise((r) => setTimeout(r, 500)); s = await st() } return s.map((x) => ({ yol: x.path, durum: x.status, soru: x.asks[0]?.title, cevap: x.status === 'working' ? undefined : chats.answerOf(x.doc.messages.findLast((m) => m.role === 'assistant')).slice(0, 8000) })) } },
+  sohbet_durdur: { d: 'Çalışan sohbeti durdurur.', p: { yol: S('.chat dosyası') }, need: ['yol'], run: async (a) => { await chats.stop(chat(a.yol)); return 'Durduruldu' } },
+  sohbet_ayarla: { d: 'Sohbetin yapay zekâsını, modelini, düşünme düzeyini, yetkisini veya kalıcı talimatını değiştirir.', p: { yol: S('.chat dosyası'), saglayici: S('Yapay zekâ'), model: S('Model'), dusunme: S('low, medium, high…'), yetki: E(['read', 'ask', 'edits', 'full'], 'Yetki'), talimat: S('Kalıcı talimat') }, need: ['yol'],
+    risky: (a, w) => (a.yetki && (a.yol === w.path ? RANK[a.yetki as Permission] > RANK[w.perm] : RANK[a.yetki as Permission] > RANK[w.perm]) ? `${baseOf(a.yol)} sohbetinin yetkisi genişleyecek: ${a.yetki}` : false),
+    run: async (a) => { await chats.set(chat(a.yol), { ...(a.saglayici ? { provider: a.saglayici } : {}), ...(a.model ? { model: a.model } : {}), ...(a.dusunme ? { effort: a.dusunme } : {}), ...(a.yetki in RANK ? { permission: a.yetki } : {}), ...(a.talimat !== undefined ? { instructions: a.talimat } : {}) }); return 'Ayarlandı' } },
+  yapay_zekalar: { ro: true, d: 'Kurulu yapay zekâlar ve istenen birinin modelleri.', p: { saglayici: S('Modelleri istenen yapay zekâ') }, run: async (a) => ({ kurulu: providers().filter((p) => p.found).map((p) => ({ kimlik: p.id, ad: p.name })), modeller: a.saglayici ? await models(a.saglayici) : undefined }) },
+  kasa: { ro: true, d: 'Kasadaki klasör ve dosyalar; → bağlı proje klasörünü gösterir.', p: { klasor: S('Yalnız bu klasör') }, run: async (a) => view(await vault.tree(a.klasor ?? '')) || 'Boş' },
+  ara: { ro: true, d: 'Sohbetlerde, notlarda ve bağlı klasörlerde arar.', p: { sorgu: S('Aranan kelimeler') }, need: ['sorgu'], run: (a) => vault.search(String(a.sorgu)) },
+  not_oku: { ro: true, d: 'Not (.md) veya kart (.html) içeriğini okur.', p: { yol: S('Dosya') }, need: ['yol'], run: (a) => { if (!/\.(md|html|canvas|focus|sketch)$/.test(a.yol)) throw new Error('Yalnız not, kart, çizim, tuval ve odak okunur'); return vault.read(a.yol) } },
+  not_yaz: { d: 'Not (.md) ya da çalışan kart (.html) yazar. Kartta <body class="atolye"> kullan: h1, .hap, .kutu, .yan, .sayi, .cubuklar>i, .ilerle>i, .satir ve button.ana hazır görünümle gelir; renkler --ink --dim --acc değişkenleridir. Dışarıdan veri çeken kart için <script type="text/yenile" data-dk="30"> içinde Node modülü yaz: stdin eski veri, stdout yeni veri (JSON); kullanıcı izin verince çalışır. Var olan dosyanın eski hali çöpte saklanır.', p: { yol: S('Dosya yolu, .md veya .html'), metin: S('Tam içerik'), tuval: S('Konulacağı .canvas; "burasi" bulunduğun tuval, yanına konur') }, need: ['yol', 'metin'],
+    run: async (a, w) => {
+      const p = String(a.yol); if (!/\.(md|html)$/.test(p) || p.split('/').some((x) => x.startsWith('.'))) throw new Error('Yol .md ya da .html ile bitmeli')
+      if (await vault.read(p).then(() => true, () => false)) { await vault.keepOld(p); vault.writeNow(p, a.metin); emit({ type: 'file', path: p }) } else { const q = vault.create(dirOf(p), baseOf(p), '.' + extOf(p), a.metin); a.yol = q; own(w, q); emit({ type: 'vault' }) }
+      if (a.tuval) change(canvas(a.tuval), (c) => void lay(w, c, { yol: a.yol })); return { yol: a.yol }
+    } },
+  klasor_ac: { d: 'Kasada klasör açar.', p: { ust: S('Üst klasör, boşsa kök'), ad: S('Ad') }, need: ['ad'], run: async (a) => { const yol = await vault.mkdir(a.ust ?? '', a.ad); emit({ type: 'vault' }); return { yol } } },
+  tasi: { d: 'Dosya ya da klasörü başka kasa klasörüne taşır ya da yeniden adlandırır.', p: { yol: S('Dosya veya klasör'), klasor: S('Yeni klasör'), ad: S('Yeni ad (uzantısız)') }, need: ['yol'], run: async (a) => { let p = String(a.yol); const go = async (f: () => Promise<string>) => { chats.flushMoves(p); const to = await f(); if (to !== p) shifted(p, to); p = to }; if (a.klasor !== undefined) await go(() => vault.move(p, a.klasor)); if (a.ad) await go(() => vault.rename(p, a.ad)); return { yol: p } } },
+  sil: { d: 'Dosyayı ya da klasörü TLK Studio çöpüne taşır (3 gün içinde geri getirilebilir).', p: { yol: S('Dosya veya klasör') }, need: ['yol'], check: (a, w) => { if (w.path && (a.yol === w.path || w.path.startsWith(a.yol + '/'))) throw new Error('Kendi sohbetini silemezsin') }, risky: (a) => `Çöpe taşınacak: ${a.yol}`, run: async (a) => { chats.closing(a.yol); browse.shut(a.yol); await vault.remove(a.yol); gone(a.yol); return 'Çöpe taşındı' } },
+  tuval_ac: { d: 'Yeni tuval oluşturur.', p: { ad: S('Ad'), klasor: S('Klasör') }, need: ['ad'], run: (a, w) => { const yol = vault.create(a.klasor ?? '', a.ad, '.canvas', '{"nodes":[],"edges":[]}'); own(w, yol); emit({ type: 'vault' }); return { yol } } },
+  tuval_oku: { ro: true, d: 'Tuvaldeki kartların yerini ve boyutunu, aralarındaki okları verir.', p: { tuval: S('.canvas dosyası; boşsa bulunduğun tuval') }, need: ['tuval'], run: (a) => { const c = vault.canvasAt(canvas(a.tuval)), by = new Map(c.nodes.map((n) => [n.id, n.file ?? n.url ?? n.label ?? n.id])); return { kartlar: c.nodes.map((n) => ({ kimlik: n.id, tur: n.type, yol: n.file ?? n.url ?? n.label, x: n.x, y: n.y, w: n.width, h: n.height, renk: n.color, akis: n.atolye?.flow ? true : undefined })), oklar: c.edges.map((e) => ({ kimden: by.get(e.fromNode), kime: by.get(e.toNode), kosul: e.atolye?.when, kip: e.atolye?.mode, bana_sor: e.atolye?.ask })) } } },
+  gor: { ro: true, d: 'Kartın, tuvalin, çizimin, notun ya da kasadaki resmin görüntüsünü verir; kullanıcının ekranı değişmez. Kart (.html) yazdıktan sonra nasıl göründüğünü ve hatasını bununla denetle. Terminal ve web sayfası yalnız adıyla görünür; web için web_resim kullan.', p: { yol: S('Kasa dosyası; boşsa bulunduğun tuval'), kart: S('Tuvalde yalnız bu karta yaklaş: dosya, çerçeve adı ya da kimlik'), bas: L('Kartta sırayla basılacak düğmelerin yazısı; görünmez kopyada denenir, kayıtlı veri değişmez'), w: N('Genişlik, 280-1920'), h: N('Yükseklik, 200-1600') }, run: async (a, w) => {
+    const p = there(a.yol || (await hereOf(w))); if (extOf(p) === 'term') throw new Error('Terminal için terminal_oku kullan'); if (statSync(vault.abs(p)).isDirectory()) throw new Error('Bu bir dosya değil')
+    if (a.kart) { if (extOf(p) !== 'canvas') throw new Error('kart yalnız tuvalde verilir'); a.kart = nodeIn(vault.canvasAt(p), a.kart).id }
+    if (a.bas && (extOf(p) !== 'html' || !Array.isArray(a.bas))) throw new Error('bas yalnız kartta (.html) ve liste olarak verilir')
+    return look(p, a)
+  } },
+  soru_sor: { ro: true, d: 'Kullanıcıya seçenekli soru sorar ve cevabını bekler. Yalnız karar gerçekten kullanıcınınsa ve cevap işi değiştirecekse kullan. Kullanıcı kendi cevabını da yazabilir.', p: { soru: S('Tek, kısa soru'), secenekler: { type: 'array', description: '2-5 seçenek; önerdiğin başta', items: { type: 'object', properties: { ad: S('Kısa ad'), aciklama: S('Tek cümle açıklama') }, required: ['ad'] } }, coklu: B('Birden çok seçilebilir') }, need: ['soru', 'secenekler'],
+    run: async (a, w) => {
+      if (!w.path) throw new Error('Yalnız TLK Studio içindeki sohbetler soru sorabilir')
+      const l = (Array.isArray(a.secenekler) ? a.secenekler : []).slice(0, 6).map((x: any) => (typeof x === 'string' ? { label: x } : { label: String(x?.ad ?? ''), ...(x?.aciklama ? { desc: String(x.aciklama).slice(0, 300) } : {}) })).map((x) => ({ ...x, label: x.label.trim().slice(0, 120) })).filter((x) => x.label); if (l.length < 2) throw new Error('En az iki seçenek gerekli')
+      const r = await chats.askUser(w.path, [{ id: 'soru', text: String(a.soru).slice(0, 1000), options: l, ...(a.coklu ? { multi: true } : {}) }], w.off); return r ? { cevap: r.soru } : 'Kullanıcı soruyu geçti; en makul seçimi kendin yap ve bunu söyle'
+    } },
+  not_duzelt: { d: 'Not (.md) ya da kartın (.html) yalnız bir parçasını değiştirir; bütününü yeniden yazmaktan hızlıdır. eski metin dosyada bir kez geçmeli. eski boşsa yeni metin sona eklenir. Eski hali çöpte saklanır.', p: { yol: S('Dosya yolu, .md veya .html'), eski: S('Değişecek metin, dosyadaki yazılışıyla'), yeni: S('Yerine gelecek metin; boşsa eski silinir'), hepsi: B('Geçtiği her yerde değiştir') }, need: ['yol'],
+    check: async (a) => { if (!/\.(md|html)$/.test(String(a.yol))) throw new Error('Yol .md ya da .html ile bitmeli'); if (!a.eski && !a.yeni) throw new Error('eski ya da yeni gerekli'); patch(await vault.read(a.yol), a) },
+    run: async (a) => { await vault.keepOld(a.yol); vault.writeNow(a.yol, patch(readFileSync(vault.abs(a.yol), 'utf8'), a)); emit({ type: 'file', path: a.yol }); return 'Değişti' } },
+  sohbet_degisiklik: { ro: true, d: 'Bir sohbetin son turlarında değiştirdiği dosyaları verir; dosya yazılırsa o değişikliğin satır satır farkını. Başka ajanın işini denetlemek için.', p: { yol: S('.chat dosyası, boşsa bu sohbet'), dosya: S('Farkı istenen dosya'), tur: S('Listedeki tur; boşsa dosyanın son değişikliği') }, run: async (a, w) => {
+    const l = (await chats.changes(chat(a.yol || w.path))).map((m) => ({ ...m, files: m.undo!.files.filter((f) => !f.path.split('/').some((x) => vault.SECRET.test(x))) }))
+    if (!a.dosya) return l.map((m) => ({ tur: m.id, zaman: new Date(m.ts).toLocaleString(LOC), geri_alindi: m.undo!.undone || undefined, dosyalar: m.files.slice(0, 80).map((f) => `${f.path} +${f.add} -${f.del}`) }))
+    const m = l.find((x) => (!a.tur || x.id === a.tur) && x.files.some((f) => f.path === a.dosya)); if (!m) throw new Error('Bu dosya son turlarda değişmemiş')
+    const d = await chats.diff(chat(a.yol || w.path), m.id, a.dosya); return d.length > 24000 ? d.slice(0, 24000) + '\n… devamı kesildi' : d || 'Fark yok'
+  } },
+  resim_ekle: { d: 'Çalışma klasöründeki resmi kasaya kopyalar, istenirse tuvale koyar.', p: { dosya: S('Çalışma klasörüne göre resim yolu'), klasor: S('Kasa klasörü, boşsa kök'), tuval: PUT }, need: ['dosya'], run: async (a, w) => {
+    if (!w.path) throw new Error('Yalnız TLK Studio içindeki sohbetler kullanabilir')
+    const r = await files.read(w.path, String(a.dosya)); if (!r.image) throw new Error('Bu bir resim değil')
+    const b = Buffer.from(r.image.slice(r.image.indexOf(',') + 1), 'base64'), yol = await vault.savePicture(a.klasor ?? '', String(a.dosya).split(/[\\/]/).pop()!, new Uint8Array(b).buffer)
+    own(w, yol); emit({ type: 'vault' }); if (a.tuval) change(canvas(a.tuval), (c) => void lay(w, c, { yol, w: 420, h: 300 })); return { yol }
+  } },
+  beceri_yaz: { d: 'Tekrar eden bir işin tarifini beceri olarak kaydeder; kullanıcı sonra / ile çağırır. Yalnız kullanıcı isterse. Var olan becerinin üzerine yazmaz.', p: { ad: S('Kısa ad'), metin: S('Adım adım tarif, Markdown; ilk satır ne işe yaradığını söyler') }, need: ['ad', 'metin'], check: (a) => { if (skills.has(String(a.ad))) throw new Error('Bu adda bir beceri var; başka ad ver') }, risky: (a) => `Yeni beceri kaydedilecek: ${a.ad}\n\n${part(recipe(a.metin))}`, run: (a) => { skills.save(String(a.ad), recipe(a.metin)); return 'Kaydedildi' } },
+  tuvale_koy: { d: 'Dosyayı ya da web sayfasını tuvale koyar, varsa yerini ve boyutunu değiştirir. Yer verilmezse boş alan bulunur.', p: { tuval: S('.canvas dosyası; boşsa bulunduğun tuval'), yol: S('Kasa dosyası'), url: S('Web adresi'), x: N('x'), y: N('y'), w: N('Genişlik'), h: N('Yükseklik') }, need: ['tuval'], run: async (a, w) => { if (!a.yol && !/^https?:\/\//.test(a.url ?? '')) throw new Error('yol ya da http adresi gerekli'); if (a.yol) there(a.yol); change(canvas(a.tuval), (c) => void lay(w, c, a)); return 'Kondu' } },
+  tuvalden_kaldir: { d: 'Kartı tuvalden kaldırır, dosya kasada kalır.', p: { tuval: S('.canvas dosyası; boşsa bulunduğun tuval'), yol: S('Dosya, adres ya da kimlik') }, need: ['tuval', 'yol'], run: (a) => { change(canvas(a.tuval), (c) => { const dead = new Set(c.nodes.filter((n) => [n.id, n.file, n.url].includes(a.yol)).map((n) => n.id)); c.nodes = c.nodes.filter((n) => !dead.has(n.id)); c.edges = c.edges.filter((e) => !dead.has(e.fromNode) && !dead.has(e.toNode)) }); return 'Kaldırıldı' } },
+  cerceve: { d: 'Tuvaldeki kartları adlı bir çerçeve içine alır.', p: { tuval: S('.canvas dosyası; boşsa bulunduğun tuval'), ad: S('Çerçevenin adı'), yollar: L('Kartların dosyaları'), renk: S('#rrggbb') }, need: ['tuval', 'ad', 'yollar'], run: (a, w) => { const gid = id(); change(canvas(a.tuval), (c) => { const ns = c.nodes.filter((n) => n.file && a.yollar.includes(n.file)); if (!ns.length) throw new Error('Bu kartlar tuvalde yok'); const x = Math.min(...ns.map((n) => n.x)) - 30, y = Math.min(...ns.map((n) => n.y)) - 30; c.nodes.unshift({ id: gid, type: 'group', label: a.ad, x, y, width: Math.max(...ns.map((n) => n.x + n.width)) + 30 - x, height: Math.max(...ns.map((n) => n.y + n.height)) + 30 - y, ...(/^#[0-9a-f]{6}$/i.test(a.renk ?? '') ? { color: a.renk } : {}) }) }); own(w, gid); return 'Çerçevelendi' } },
+  akis_kur: { d: 'Sohbetleri birbirine bağlayan akış kurar. Oklar cevabı sonraki sohbete taşır. Döngü en çok 3 kez döner. kosul verilirse ok yalnız cevabın sonunda o kelime (PASS, FAIL…) varsa taşır. kip: every her cevabı, all hepsini bekle, first ilk gelen, some adet kadar, gather süre topla.', p: { tuval: S('.canvas dosyası; boşsa bulunduğun tuval'), ad: S('Akışın adı'), sohbetler: L('Sırayla .chat ya da .md dosyaları'), oklar: { type: 'array', description: 'Boşsa sırayla bağlanır', items: { type: 'object', properties: { kimden: S('Dosya'), kime: S('Dosya'), kosul: S('Karar kelimesi'), kip: E(['every', 'free', 'all', 'first', 'some', 'gather'], 'Taşıma biçimi'), adet: N('some için'), saniye: N('gather için'), bana_sor: B('Göndermeden önce kullanıcıya sor') }, required: ['kimden', 'kime'] } } }, need: ['tuval', 'ad', 'sohbetler'],
+    run: async (a, w) => {
+      const ps = a.sohbetler as string[], gid = id()
+      change(canvas(a.tuval), (c) => {
+        const x0 = c.nodes.length ? Math.max(...c.nodes.map((n) => n.x + n.width)) + 120 : 0, ns = ps.map((p, i) => lay(w, c, { yol: p, x: x0 + 40 + i * 540, y: 40, w: 420, h: 520 })), at = new Map(ps.map((p, i) => [p, ns[i]]))
+        c.nodes.unshift({ id: gid, type: 'group', label: a.ad, x: x0, y: 0, width: ps.length * 540 + 0, height: 600, atolye: { flow: {} } })
+        const es: Args[] = a.oklar?.length ? a.oklar : ps.slice(1).map((p, i) => ({ kimden: ps[i], kime: p }))
+        for (const e of es) { const f = at.get(e.kimden), t = at.get(e.kime); if (!f || !t) throw new Error(`Ok akış dışını gösteriyor: ${e.kimden} → ${e.kime}`); const back = f.x > t.x; c.edges.push({ id: id(), fromNode: f.id, toNode: t.id, fromSide: back ? 'bottom' : 'right', toSide: back ? 'bottom' : 'left', atolye: { ...(e.kip ? { mode: e.kip } : {}), ...(e.kosul ? { when: e.kosul } : {}), ...(e.adet ? { count: e.adet } : {}), ...(e.saniye ? { secs: e.saniye } : {}), ...(e.bana_sor ? { ask: true } : {}) } }) }
+      }); own(w, gid); return 'Akış kuruldu'
+    } },
+  akis_baslat: { d: 'Akışı başlatır.', p: { tuval: S('.canvas dosyası; boşsa bulunduğun tuval'), ad: S('Akışın adı'), ileti: S('Neyle başlasın') }, need: ['tuval', 'ad'],
+    risky: async (a, w) => { const c = vault.canvasAt(canvas(a.tuval)), g = group(c, a.ad), l = crew(c, g); agreed.set(a, new Set(l)); return (await Promise.all(l.map((p) => wider(p, w).catch(() => false as const)))).filter(Boolean).join('\n') || false },
+    run: async (a) => { await flows.start(canvas(a.tuval), group(vault.canvasAt(a.tuval), a.ad).id, a.ileti ?? '', false, agreed.get(a)); return 'Başladı' } },
+  akis_durdur: { d: 'Akışı durdurur.', p: { tuval: S('.canvas dosyası; boşsa bulunduğun tuval'), ad: S('Akışın adı') }, need: ['tuval', 'ad'], run: async (a) => { await flows.stop(canvas(a.tuval), group(vault.canvasAt(a.tuval), a.ad).id); return 'Durdu' } },
+  odak_ac: { d: 'Verilen dosyaları tek ekrana yayan odak açar ve gösterir.', p: { ad: S('Ad'), yollar: L('Dosyalar'), gorunum: E(['tiles', 'stage', 'strip', 'wall'], 'döşeme, sahne, şerit, duvar'), klasor: S('Klasör') }, need: ['ad', 'yollar'], run: (a, w) => { const yol = vault.create(a.klasor ?? '', a.ad, '.focus', JSON.stringify({ v: 1, view: a.gorunum ?? 'tiles', items: a.yollar })); own(w, yol); emit({ type: 'vault' }); setTimeout(() => emit({ type: 'goto', path: yol, focus: true }), 300); return { yol } } },
+  goster: { d: 'Dosyayı kullanıcının ekranında açar.', p: { yol: S('Kasa dosyası') }, need: ['yol'], run: async (a) => { emit({ type: 'goto', path: a.yol }); return 'Açıldı' } },
+  gorunum: { d: 'Tema, vurgu rengi, arka plan, arayüz boyutu ve ızgarayı değiştirir.', p: { tema: E(['dark', 'light', 'system'], 'Tema'), vurgu: S('#rrggbb'), boyut: N('0.8 ile 1.5 arası'), arka_plan: E([...Object.keys(NAMES), 'nokta-oto', 'yok'], 'Arka plan resmi; nokta-oto gün içinde değişir'), izgara: E(['dots', 'lines', 'none'], 'Izgara') }, run: (a) => { const p: Partial<Settings> = {}; if (['dark', 'light', 'system'].includes(a.tema)) p.theme = a.tema; if (/^#[0-9a-f]{6}$/i.test(a.vurgu ?? '')) p.accent = a.vurgu; if (a.arka_plan === 'yok') p.wallpaper = ''; else if (a.arka_plan in NAMES || a.arka_plan === 'nokta-oto') p.wallpaper = a.arka_plan; if (a.boyut) p.scale = Math.min(1.5, Math.max(0.8, a.boyut)); if (['dots', 'lines', 'none'].includes(a.izgara)) p.grid = a.izgara; const settings = setSettings(p); nativeTheme.themeSource = settings.theme; emit({ type: 'settings', settings }); return 'Değişti' } },
+  kullanim: { ro: true, d: 'Kullanım özeti: gün gün tur ve token.', p: {}, run: () => { const u = usage.get(); return { ...u, days: u.days.filter((x) => x.turns), hours: undefined } } },
+  bagla: { d: 'Tuvaldeki iki kart arasına ok koyar ya da kaldırır. Akış çerçevesinin içindeki ok, cevabı sonraki sohbete taşır.', p: { tuval: CV, kimden: S('Dosya ya da kimlik'), kime: S('Dosya ya da kimlik'), kaldir: B('Oku kaldır') }, need: ['tuval', 'kimden', 'kime'], run: (a) => { change(canvas(a.tuval), (c) => {
+    const f = nodeIn(c, a.kimden), t = nodeIn(c, a.kime); if (f === t) throw new Error('Kart kendine bağlanmaz')
+    const old = c.edges.filter((e) => e.fromNode === f.id && e.toNode === t.id); if (a.kaldir) { c.edges = c.edges.filter((e) => !old.includes(e)); return } if (old.length) return
+    const dx = t.x + t.width / 2 - f.x - f.width / 2, dy = t.y + t.height / 2 - f.y - f.height / 2, flat = Math.abs(dx) >= Math.abs(dy)
+    c.edges.push({ id: id(), fromNode: f.id, toNode: t.id, fromSide: flat ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'bottom' : 'top', toSide: flat ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'top' : 'bottom' }) }); return a.kaldir ? 'Kaldırıldı' : 'Bağlandı' } },
+  kart_bicim: { d: 'Tuvaldeki kartın ya da çerçevenin rengini, yerini, boyutunu; çerçevenin adını değiştirir.', p: { tuval: CV, yol: S('Dosya, çerçeve adı ya da kimlik'), renk: S('#rrggbb, boş metin rengi kaldırır'), ad: S('Çerçevenin yeni adı'), x: N('x'), y: N('y'), w: N('Genişlik'), h: N('Yükseklik') }, need: ['tuval', 'yol'], run: (a) => { change(canvas(a.tuval), (c) => { const n = nodeIn(c, a.yol); if (a.renk === '') delete n.color; else if (/^#[0-9a-f]{6}$/i.test(a.renk ?? '')) n.color = a.renk; if (a.ad && n.type === 'group') n.label = String(a.ad).slice(0, 80); for (const [k, v] of [['x', a.x], ['y', a.y], ['width', a.w], ['height', a.h]] as const) if (Number.isFinite(v)) n[k] = k === 'x' || k === 'y' ? v : Math.max(120, v) }); return 'Değişti' } },
+  tuval_diz: { d: 'Tuvaldeki dağınık kartları sütunlara düzgünce dizer. Çerçevelerin içindekilere dokunmaz.', p: { tuval: CV, sutun: N('Sütun sayısı, boşsa kendisi seçer') }, need: ['tuval'], run: (a) => { change(canvas(a.tuval), (c) => {
+    const gs = c.nodes.filter((n) => n.type === 'group'), ns = c.nodes.filter((n) => n.type !== 'group' && !gs.some((g) => inside(g, n))).sort((p, q) => p.y - q.y || p.x - q.x); if (!ns.length) return
+    const k = Math.min(ns.length, Math.max(1, Math.round(a.sutun || Math.ceil(Math.sqrt(ns.length))))), x0 = Math.min(...ns.map((n) => n.x)), y0 = gs.length ? Math.max(...gs.map((g) => g.y + g.height)) + 60 : Math.min(...ns.map((n) => n.y)), hs = Array(k).fill(y0), cols: CanvasNode[][] = Array.from({ length: k }, () => [])
+    for (const n of ns) { const i = hs.indexOf(Math.min(...hs)); cols[i].push(n); n.y = hs[i]; hs[i] += n.height + 24 }
+    let x = x0; for (const l of cols) { for (const n of l) n.x = x; x += Math.max(0, ...l.map((n) => n.width)) + 24 } }); return 'Dizildi' } },
+  akis_durum: { ro: true, d: 'Tuvaldeki akışların durumu: çalışıyor mu, neyi bekliyor, son kayıtlar.', p: { tuval: CV }, need: ['tuval'], run: (a) => { const c = vault.canvasAt(canvas(a.tuval)), st = flows.states(a.tuval); return c.nodes.filter((n) => n.type === 'group' && n.atolye?.flow).map((g) => { const s = st.find((x) => x.group === g.id); return { ad: g.label, calisiyor: !!s?.running, durakladi: !!s?.paused, bekleyen: s?.pending.map((p) => p.why), son: s?.log.slice(0, 8).map((l) => l.text), ayar: g.atolye!.flow } }) } },
+  akis_duraklat: { d: 'Çalışan akışı duraklatır ya da sürdürür.', p: { tuval: CV, ad: S('Akışın adı'), surdur: B('Sürdür') }, need: ['tuval', 'ad'], run: (a) => { flows.pause(canvas(a.tuval), group(vault.canvasAt(a.tuval), a.ad).id, !a.surdur); return a.surdur ? 'Sürüyor' : 'Duraklatıldı' } },
+  akis_ayarla: { d: 'Akışın amacını, sınırlarını ve kendiliğinden çalışma sıklığını değiştirir.', p: { tuval: CV, ad: S('Akışın adı'), amac: S('Bütün sohbetlerin bileceği amaç'), tekrar: E(['hour', 'day', 'week', 'yok'], 'Kendiliğinden çalışma'), ileti: S('Tekrarda verilecek ileti'), en_fazla_ileti: N('Bir çalışmada en çok ileti'), en_fazla_dakika: N('En çok süre'), temiz_basla: B('Her çalışmada sohbetler temiz başlasın') }, need: ['tuval', 'ad'],
+    risky: (a) => (a.tekrar && a.tekrar !== 'yok' ? `${a.ad} akışı kendiliğinden çalışacak: ${{ hour: 'her saat', day: 'her gün', week: 'her hafta' }[a.tekrar as string]}` : false),
+    run: (a) => { change(canvas(a.tuval), (c) => { const g = group(c, a.ad), f = g.atolye!.flow!, ok = granted.clockOk(a.tuval, g.id, f.every, f.input); if (a.amac !== undefined) f.brief = a.amac; if (a.tekrar === 'yok') { delete f.every; delete f.at } else if (['hour', 'day', 'week'].includes(a.tekrar)) { f.every = a.tekrar; f.at = Date.now() + { hour: 36e5, day: 864e5, week: 6048e5 }[a.tekrar as 'hour'] } if (a.ileti !== undefined) f.input = a.ileti; if (a.en_fazla_ileti > 0) f.max = Math.round(a.en_fazla_ileti); if (a.en_fazla_dakika > 0) f.mins = Math.round(a.en_fazla_dakika); if (a.temiz_basla !== undefined) f.fresh = !!a.temiz_basla; if (a.tekrar || ok) granted.clock(a.tuval, g.id, f.every, f.input) }); return 'Ayarlandı' } },
+  odak_duzenle: { d: 'Var olan odağın dosyalarını ve görünümünü değiştirir.', p: { yol: S('.focus dosyası'), yollar: L('Yeni dosya listesi'), gorunum: E(['tiles', 'stage', 'strip', 'wall'], 'Görünüm') }, need: ['yol'], run: async (a) => { if (!String(a.yol).endsWith('.focus')) throw new Error('Yol .focus ile bitmeli'); const d = JSON.parse(await vault.read(a.yol)); if (a.yollar?.length) { for (const p of a.yollar) await vault.read(p); d.items = a.yollar; delete d.cols; delete d.rows; delete d.cut } if (a.gorunum) d.view = a.gorunum; vault.writeNow(a.yol, JSON.stringify(d)); emit({ type: 'file', path: a.yol }); return 'Değişti' } },
+  cizim_yaz: { d: 'Çizim (.sketch) yapar: şema, kutu ve ok, taslak. Alan 1200×800. Var olana eklemek için ekle: true.', p: { yol: S('Dosya yolu, .sketch'), ekle: B('Var olanın üstüne ekle'), sekiller: { type: 'array', description: 'Şekiller', items: { type: 'object', properties: { tur: E(['rect', 'oval', 'line', 'arrow', 'text', 'pen'], 'Şekil'), noktalar: { type: 'array', items: { type: 'array', items: { type: 'number' } }, description: '[[x,y],[x,y]]: kutu ve daire için iki karşı köşe, ok ve çizgi için baş ve son, yazı için tek nokta' }, yazi: S('tur text ise'), renk: S('#rrggbb, boşsa mürekkep'), kalinlik: N('1-12') }, required: ['tur', 'noktalar'] } }, tuval: PUT }, need: ['yol', 'sekiller'],
+    run: async (a, w) => {
+      const p = String(a.yol); if (!p.endsWith('.sketch') || p.split('/').some((x) => x.startsWith('.'))) throw new Error('Yol .sketch ile bitmeli')
+      const add = (a.sekiller as Args[]).slice(0, 500).map((x) => { const q = (x.noktalar as number[][] | undefined)?.filter((v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)) ?? []; if (q.length < (x.tur === 'text' || x.tur === 'pen' ? 1 : 2)) throw new Error(`${x.tur} için nokta eksik`); if (!['rect', 'oval', 'line', 'arrow', 'text', 'pen'].includes(x.tur)) throw new Error('Şekil türü yok'); return { id: id(), k: x.tur, p: q, c: /^#[0-9a-f]{6}$/i.test(x.renk ?? '') ? x.renk : 'ink', w: Math.min(12, Math.max(1, x.kalinlik || 2)), ...(x.tur === 'text' ? { t: String(x.yazi ?? '') } : {}) } })
+      const old = await vault.read(p).catch(() => null)
+      if (old !== null) { await vault.keepOld(p); let had: unknown[] = []; if (a.ekle) try { had = JSON.parse(old).shapes ?? [] } catch { /* bozuk çizim yeniden yazılır */ } vault.writeNow(p, JSON.stringify({ shapes: [...had, ...add] })); emit({ type: 'file', path: p }) } else { a.yol = vault.create(dirOf(p), baseOf(p), '.sketch', JSON.stringify({ shapes: add })); own(w, a.yol); emit({ type: 'vault' }) }
+      if (a.tuval) change(canvas(a.tuval), (c) => void lay(w, c, { yol: a.yol })); return { yol: a.yol }
+    } },
+  kart_veri_oku: { ro: true, d: 'Kartın (.html) sakladığı veriyi verir.', p: { yol: S('.html dosyası') }, need: ['yol'], run: (a) => ({ veri: vault.cardGet(card(a.yol)) }) },
+  kart_veri_yaz: { d: 'Kartın (.html) sakladığı verinin tamamını değiştirir; kart ekranda yenilenir. Önce kart_veri_oku ile biçimine bak.', p: { yol: S('.html dosyası'), veri: { description: 'JSON verisi' } }, need: ['yol', 'veri'], run: async (a) => { await vault.read(card(a.yol)); vault.cardSet(a.yol, a.veri); emit({ type: 'file', path: a.yol }); return 'Yazıldı' } },
+  terminal_ac: { d: 'Terminal kartı açar. Projenin klasöründe başlar.', p: { ad: S('Ad'), klasor: S('Kasa klasörü'), akis_komutu: S('Akışta sırası gelince çalışacak komut; ilk seferde kullanıcı onaylar'), tuval: PUT }, need: ['ad'], run: async (a, w) => { const yol = vault.create(a.klasor ?? (w.path ? dirOf(w.path) : ''), a.ad, '.term', JSON.stringify({ v: 1, ...(a.akis_komutu ? { step: a.akis_komutu } : {}) })); own(w, yol); emit({ type: 'vault' }); if (a.tuval) change(canvas(a.tuval), (c) => void lay(w, c, { yol })); return { yol } } },
+  terminal_calistir: { d: 'Terminal kartında komut çalıştırır, birkaç saniyelik çıktısını verir. Kullanıcının görmesi gereken ya da açık kalacak işler (geliştirme sunucusu gibi) için; kısa işlerde kendi komut aracını kullan.', p: { yol: S('.term dosyası'), komut: S('Tek satır komut'), saniye: N('Kaç saniye izlensin, en çok 30') }, need: ['yol', 'komut'], check: (a) => { term(a.yol); if (/[\r\n\x00-\x08\x1b]/.test(String(a.komut))) throw new Error('Komut tek satır olmalı') }, risky: (a) => `${baseOf(a.yol)} terminalinde çalışacak:\n${a.komut}`,
+    run: async (a) => {
+      const wait = (n: number) => new Promise((r) => setTimeout(r, n))
+      // Yeni açılan kabuk komut satırını yazıp durulana kadar beklenir; erken yazılan komut kaybolur.
+      if (!terms.open(a.yol, vault.workdir(a.yol), 100, 30).back) { let last = '', calm = 0; for (let i = 0; i < 40 && calm < 3; i++) { await wait(200); const b = terms.back(a.yol); calm = b && b === last ? calm + 1 : 0; last = b } }
+      const was = terms.back(a.yol); terms.write(a.yol, a.komut + '\r'); const end = Date.now() + Math.min(30, Math.max(1, a.saniye || 4)) * 1000; await wait(end - Date.now()); const b = terms.back(a.yol); return plain((b.startsWith(was) ? b.slice(was.length) : b).slice(-24000)).slice(-8000) || 'Çıktı yok'
+    } },
+  terminal_oku: { d: 'Terminal kartındaki son yazıları okur.', p: { yol: S('.term dosyası') }, need: ['yol'], risky: (a, w) => (mineToo(w, a.yol) ? false : `${baseOf(a.yol)} terminalinde yazanları okuyacak`), run: (a) => plain(terms.back(term(a.yol)).slice(-24000)).slice(-8000) || 'Terminal açılmamış ya da boş' },
+  zamanla: { d: 'Sohbete ileride gidecek ileti ayarlar (hatırlatma, sonra devam et). yol boşsa bu sohbet.', p: { yol: S('.chat dosyası'), ileti: S('İleti'), dakika: N('Kaç dakika sonra'), zaman: S('Ya da yerel tarih ve saat: 2026-12-31T09:00'), tekrar: E(['hour', 'day', 'week'], 'Tekrar') }, need: ['ileti'],
+    risky: (a, w) => ((a.yol && a.yol !== w.path) || a.tekrar ? `${baseOf(a.yol || w.path)} sohbetine ${a.tekrar ? 'tekrar tekrar ' : ''}kendiliğinden ileti gidecek:\n${String(a.ileti).slice(0, 300)}` : false),
+    run: async (a, w) => { const at = a.dakika > 0 ? Date.now() + a.dakika * 6e4 : Date.parse(a.zaman ?? ''); if (!Number.isFinite(at)) throw new Error('dakika ya da zaman gerekli'); await chats.later(chat(a.yol || w.path), { text: String(a.ileti), at, ...(a.tekrar ? { every: a.tekrar } : {}) }); return `Gidecek: ${new Date(at).toLocaleString(LOC)}` } },
+  zamanlananlar: { ro: true, d: 'Sohbetin ileride gidecek iletileri.', p: { yol: S('.chat dosyası, boşsa bu sohbet') }, run: async (a, w) => ((await chats.open(chat(a.yol || w.path))).doc.later ?? []).map((x) => ({ kimlik: x.id, ileti: x.text, zaman: new Date(x.at).toLocaleString(LOC), tekrar: x.every })) },
+  zaman_iptal: { d: 'Zamanlanmış iletiyi kaldırır.', p: { yol: S('.chat dosyası, boşsa bu sohbet'), kimlik: S('zamanlananlar içindeki kimlik') }, need: ['kimlik'], run: async (a, w) => { await chats.unlater(chat(a.yol || w.path), a.kimlik); return 'Kaldırıldı' } },
+  beceriler: { ro: true, d: 'Hazır beceriler (iş tarifleri).', p: {}, run: () => skills.list().map((x) => ({ ad: x.name, aciklama: x.description })) },
+  beceri_oku: { ro: true, d: 'Becerinin tarifini okur; işi ona göre yap.', p: { ad: S('Beceri') }, need: ['ad'], run: (a) => skills.read(a.ad) },
+  cop: { ro: true, d: 'Çöpteki dosyalar (3 gün saklanır).', p: {}, run: () => vault.trash().slice(-50).reverse().map((t) => ({ kimlik: t.id, yol: t.path, silindi: new Date(t.ts).toLocaleString(LOC) })) },
+  geri_getir: { d: 'Çöpteki dosyayı geri getirir.', p: { kimlik: S('cop içindeki kimlik') }, need: ['kimlik'], run: async (a) => ({ yol: await vault.restore(a.kimlik) }) },
+  proje_bagla: { d: 'Kasa klasörünü bilgisayardaki proje klasörüne bağlar; içindeki sohbetler orada çalışır.', p: { klasor: S('Kasa klasörü'), hedef: S('Bilgisayardaki tam yol') }, need: ['klasor', 'hedef'], check: (a) => { if (!isAbsolute(a.hedef) || !existsSync(a.hedef) || !statSync(a.hedef).isDirectory()) throw new Error('Hedef klasör bulunamadı'); if (!statSync(vault.abs(there(a.klasor))).isDirectory()) throw new Error('Kasada böyle klasör yok') }, risky: (a) => `${a.klasor} klasöründeki sohbetler şurada çalışacak: ${a.hedef}`, run: async (a) => { vault.setLink(a.klasor, a.hedef); chats.relinked(); return 'Bağlandı' } },
+  kalan_hak: { ro: true, d: 'Yapay zekâların kalan kullanım hakkı.', p: {}, run: async () => (await limits()).map((l) => ({ ad: l.name, sure: l.mins ? (l.mins >= 1440 ? `${Math.round(l.mins / 1440)} günlük` : `${Math.round(l.mins / 60)} saatlik`) : undefined, kullanilan: `%${Math.round(l.used)}`, yenilenme: l.resets ? new Date(l.resets).toLocaleString(LOC) : undefined })) }
+}
+const NO = N('Öğenin köşeli ayraçtaki numarası')
+const WEB: Record<string, Tool> = {
+  web_ac: { d: 'Tarayıcıda sayfa açar, içeriğini ve tıklanabilen öğeleri numaralarıyla verir. Yaptığın siteyi denemek ya da bir sayfaya bakmak için kullan. nerede: "ic" TLK Studio içindeki tarayıcı (varsayılan), "benim" kullanıcının açık hesaplarıyla kendi tarayıcısı; ikincisini yalnız kullanıcı isterse ya da onun girişi gerekiyorsa kullan. Satın alma, ödeme, ileti gönderme ve silmeyi kullanıcı açıkça istemedikçe yapma.', p: { adres: S('http ya da https adresi'), nerede: E(['ic', 'benim'], 'Hangi tarayıcı') }, need: ['adres'], run: browse.act.ac },
+  web_oku: { ro: true, d: 'Açık sayfayı yeniden okur.', p: { basla: N('Uzun sayfada kaçıncı harften') }, run: browse.act.oku },
+  web_tikla: { d: 'Sayfadaki öğeye tıklar, sonraki hali verir.', p: { no: NO }, need: ['no'], run: browse.act.tikla },
+  web_yaz: { d: 'Yazı alanını verilen metinle doldurur (eskisi silinir) ya da listeden seçer. Şifre ve kart alanlarını kullanıcı doldurur.', p: { no: NO, metin: S('Metin'), enter: B('Yazınca Enter’a bas') }, need: ['no'], run: browse.act.yaz },
+  web_tus: { d: 'Sayfada tuşa basar.', p: { tus: E(browse.KEYNAMES, 'Tuş') }, need: ['tus'], run: browse.act.tus },
+  web_geri: { d: 'Önceki sayfaya döner.', p: {}, run: browse.act.geri },
+  web_resim: { ro: true, d: 'Sayfanın görünen kısmının resmini verir; görünüşü kontrol etmek için.', p: {}, run: browse.act.resim },
+  web_boyut: { d: 'Açık sayfayı telefon ya da tablet ekranında gösterir; sonra web_resim ile bak.', p: { ekran: E(['telefon', 'tablet', 'bilgisayar'], 'Ekran') }, need: ['ekran'], run: browse.act.boyut },
+  web_hatalar: { ro: true, d: 'Sayfada çıkan hataları ve yüklenemeyen dosyaları verir.', p: {}, run: browse.act.hatalar },
+  web_kapat: { d: 'Sayfayı kapatır.', p: {}, run: browse.act.kapat }
+}
+const toolsOf = (w: Who) => ({ ...(w.all || getSettings().studio !== false ? TOOLS : {}), ...(w.path && webOn() ? WEB : {}) })
+/** Sıradan sohbet kendi açmadığı şeye dokunacaksa, sormadan düzenleyebilse bile önce sorulur. */
+const meddles = async (name: string, a: Args, w: Who): Promise<string | false> => {
+  if (w.all) return false
+  const p = String(a.yol ?? '')
+  if (['sohbet_gonder', 'sohbet_durdur', 'sohbet_ayarla'].includes(name)) return mineToo(w, p) ? false : name === 'sohbet_gonder' ? `${baseOf(p)} sohbetine ileti gidecek:\n${String(a.ileti).slice(0, 500)}` : name === 'sohbet_durdur' ? `${baseOf(p)} sohbeti durdurulacak` : `${baseOf(p)} sohbetinin ayarları değişecek`
+  if (name === 'tasi') { const to = a.klasor !== undefined && !p.endsWith('.md') ? await elsewhere(String(a.klasor), w) : ''; return [!(mineToo(w, p) && p !== w.path) && `Taşınacak ya da adı değişecek: ${p}`, to && `İçindeki sohbetler şurada çalışacak: ${to}`].filter(Boolean).join('\n') || false }
+  if (['kart_veri_yaz', 'odak_duzenle'].includes(name)) return mineToo(w, p) ? false : `Değişecek: ${p}`
+  if (['tuvalden_kaldir', 'kart_bicim', 'tuvale_koy', 'bagla', 'akis_kur', 'akis_ayarla'].includes(name)) {
+    const c = vault.canvasAt(canvas(a.tuval)), find = (k: unknown) => { try { return nodeIn(c, k) } catch { return undefined } }
+    if (name === 'akis_ayarla') { const g = group(c, a.ad); return born.get(w.key)?.has(g.id) ? false : `${a.ad} akışının ayarları değişecek${a.amac !== undefined ? `\nAmaç: ${String(a.amac).slice(0, 300)}` : ''}${a.ileti !== undefined ? `\nİleti: ${String(a.ileti).slice(0, 300)}` : ''}` }
+    if (name === 'akis_kur') { const l = c.nodes.filter((n) => n.file && a.sohbetler.includes(n.file) && !cardMine(w, n)); return l.length ? `Şu kartlar yeni akışın içine taşınacak: ${l.map(nameOf).join(', ')}` : false }
+    if (name === 'bagla') { const [f, t] = [nodeIn(c, a.kimden), nodeIn(c, a.kime)], ours = [f, t].every((n) => n.file && mineToo(w, n.file)); return !ours && (a.kaldir || flowsAt(c, f).some((g) => flowsAt(c, t).includes(g))) ? `${nameOf(f)} → ${nameOf(t)} oku ${a.kaldir ? 'kaldırılacak' : 'akışa eklenecek'}` : false }
+    const n = find(name === 'tuvale_koy' ? a.yol ?? a.url : p)
+    if (name === 'tuvale_koy' && !n) return p.endsWith('.chat') && !mineToo(w, p) && c.nodes.some((g) => g.atolye?.flow) ? `${baseOf(p)} sohbeti, akış olan ${baseOf(String(a.tuval))} tuvaline konacak` : false
+    if (!n || cardMine(w, n)) return false
+    if (name === 'tuvale_koy') return [a.x, a.y, a.w, a.h].some((v) => v !== undefined) ? `Kartının yeri ya da boyutu değişecek: ${nameOf(n)}` : false
+    return name === 'kart_bicim' ? `Kartının yeri ya da görünümü değişecek: ${nameOf(n)}` : `Tuvalden kalkacak (dosyası durur): ${nameOf(n)}`
+  }
+  if (name === 'tuval_diz') return mineToo(w, String(a.tuval)) ? false : `${baseOf(String(a.tuval))} tuvalindeki kartların yeri değişecek`
+  if (name === 'akis_durdur' || name === 'akis_duraklat') return born.get(w.key)?.has(group(vault.canvasAt(canvas(a.tuval)), a.ad).id) ? false : `${a.ad} akışı ${name === 'akis_durdur' ? 'durdurulacak' : a.surdur ? 'sürecek' : 'duraklatılacak'}`
+  if (name === 'zaman_iptal' && a.yol && a.yol !== w.path) return `${baseOf(p)} sohbetinin zamanlanmış iletisi kalkacak`
+  if (name === 'not_duzelt') return mineToo(w, p) ? false : `Değişecek: ${p}\n− ${part(a.eski)}\n+ ${part(a.yeni)}`
+  if (name === 'not_yaz' || name === 'cizim_yaz') return mineToo(w, p) || !(await vault.read(p).then(() => true, () => false)) ? false : `Var olan dosyanın üzerine yazılacak: ${p}\nEski hali çöpte saklanır.`
+  if (name === 'akis_baslat') { const c = vault.canvasAt(canvas(a.tuval)), g = group(c, a.ad), l = crew(c, g).filter((p) => !mineToo(w, p)); return l.length ? `Akış şu sohbetleri çalıştıracak: ${l.map(baseOf).join(', ')}` : false }
+  if (name === 'gorunum') return 'Programın görünümü değişecek'
+  return false
+}
+/** Bu araçlarda yol, dosyanın kendisi olmak zorunda değil: kart kimliği, adres ya da çerçeve adı da olabilir. */
+const LOOSE = new Set(['tuvalden_kaldir', 'kart_bicim', 'bagla'])
+const EXISTS = new Set(['gor', 'not_duzelt', 'sohbet_degisiklik', 'sohbet_oku', 'sohbet_gonder', 'sohbet_durdur', 'sohbet_ayarla', 'not_oku', 'tasi', 'sil', 'tuvale_koy', 'goster', 'odak_duzenle', 'kart_veri_oku', 'kart_veri_yaz', 'terminal_calistir', 'terminal_oku', 'zamanla', 'zamanlananlar', 'zaman_iptal'])
+/** Yolları diskteki tek yazılışına çevirir; izin denetimi ile iş aynı dosyayı görür. */
+export const tidyArgs = (name: string, a: Args): Args => {
+  const one = (v: unknown) => { if (typeof v !== 'string' || !v || /^https?:/i.test(v)) return v; if (LOOSE.has(name)) try { const c = vault.canon(v); return existsSync(vault.abs(c)) ? c : v } catch { return v } return vault.canon(v) }
+  const out: Args = { ...a }; if (out.tuval) out.tuval = vault.canon(String(out.tuval))
+  for (const k of ['yol', 'klasor', 'ust', 'kimden', 'kime']) if (k in out) out[k] = one(out[k])
+  for (const k of ['yollar', 'sohbetler']) if (Array.isArray(out[k])) out[k] = out[k].map(one)
+  if (Array.isArray(out.oklar)) out.oklar = out.oklar.map((e: Args) => ({ ...e, kimden: one(e.kimden), kime: one(e.kime) }))
+  return out
+}
+/** Ajana giden hata: sade Türkçe, bilgisayardaki tam yol olmadan. */
+export const plainError = (e: unknown) => {
+  const x = e as { code?: string; name?: string; message?: string }, base = getSettings().vault
+  if (x.code === 'ENOENT') return 'Böyle bir dosya ya da klasör yok'
+  if (x.code === 'EEXIST') return 'Aynı adda bir şey zaten var'
+  if (['EBUSY', 'EPERM', 'EACCES'].includes(x.code ?? '')) return 'Dosya başka bir programda açık ya da izin yok'
+  if (x.name === 'SyntaxError') return 'Dosyanın içi bozuk, okunamadı'
+  return String(x.message ?? e).split(base).join('').split(base.replace(/\\/g, '/')).join('')
+}
+/** Bu çağrı için kullanıcıya sorulacak metin; boşsa sormadan çalışır, hata verirse hiç çalışmaz. */
+export const gateOf = async (name: string, a: Args, w: Who): Promise<string | false> => {
+  const t = TOOLS[name]; if (!t) throw new Error(`Araç yok: ${name}`)
+  for (const k of t.need ?? []) if (a[k] === undefined || a[k] === '') throw new Error(`Eksik: ${k}`)
+  if (a.tuval) there(canvas(a.tuval)); if (EXISTS.has(name) && a.yol) there(a.yol)
+  if (name !== 'cerceve') for (const p of [...(Array.isArray(a.yollar) ? a.yollar : []), ...(Array.isArray(a.sohbetler) ? a.sohbetler : [])]) there(p)
+  await t.check?.(a, w)
+  if (t.ro || (w.perm === 'full' && name !== 'beceri_yaz')) return false
+  if (w.perm === 'read') throw new Error('Bu sohbet salt okunur; değişiklik yapamaz')
+  const r = [await t.risky?.(a, w), await meddles(name, a, w)].filter(Boolean).join('\n'); return r || (w.perm === 'ask' ? Object.entries(a).map(([k, v]) => `${k}: ${typeof v === 'string' ? v.slice(0, 300) : JSON.stringify(v).slice(0, 300)}`).join('\n') || name : false)
+}
+const call = async (name: string, a: Args, w: Who): Promise<string | browse.Img> => {
+  const t = toolsOf(w)[name]; if (!t) throw new Error(`Araç yok: ${name}`)
+  if (name in WEB) {
+    for (const k of t.need ?? []) if (a[k] === undefined || a[k] === '') throw new Error(`Eksik: ${k}`)
+    const g = await browse.gate(name, a, w)
+    if (g) { if (!(await chats.confirm(w.path, a.nerede === 'benim' ? 'Senin tarayıcını kullanmak istiyor' : 'Tarayıcıyı kullanmak istiyor', g.why, w.off))) throw new Error('Kullanıcı izin vermedi'); g.ok() }
+    return t.run(a, w) as Promise<string | browse.Img>
+  }
+  if ('tuval' in t.p && (a.tuval === 'burasi' || a.tuval === 'burası' || (!a.tuval && t.need?.includes('tuval')))) a = { ...a, tuval: await hereOf(w) }
+  a = tidyArgs(name, a)
+  const why = await gateOf(name, a, w)
+  if (why) {
+    const title = `TLK Studio: ${toolName(name)}`
+    const ok = w.path ? await chats.confirm(w.path, title, why, w.off) : (await dialog.showMessageBox({ type: 'question', buttons: ['İzin ver', 'Reddet'], defaultId: 1, cancelId: 1, title: 'TLK Studio', message: `Dışarıdaki bir ajan istiyor: ${title}`, detail: why })).response === 0
+    if (!ok) throw new Error('Kullanıcı izin vermedi')
+  }
+  const r = await TOOLS[name].run(a, w); if (r && typeof r === 'object' && 'resim' in r) return r as browse.Img; return typeof r === 'string' ? r : JSON.stringify(r, null, 1)
+}
+const rpc = async (m: any, w: Who) => {
+  const ok = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result })
+  if (m.method === 'initialize') return ok({ protocolVersion: ['2024-11-05', '2025-03-26', '2025-06-18'].includes(m.params?.protocolVersion) ? m.params.protocolVersion : '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'tlkstudio', version: app.getVersion() } })
+  if (m.method === 'ping') return ok({})
+  if (m.method === 'tools/list') return ok({ tools: Object.entries(toolsOf(w)).map(([name, t]) => ({ name, description: t.d, inputSchema: { type: 'object', properties: t.p, required: (t.need ?? []).filter((k) => k !== 'tuval') }, annotations: { readOnlyHint: !!t.ro, destructiveHint: name === 'sil', openWorldHint: name in WEB } })) })
+  if (m.method === 'tools/call') { try { const r = await call(String(m.params?.name), m.params?.arguments ?? {}, w); return ok({ content: typeof r === 'string' ? [{ type: 'text', text: r }] : [{ type: 'image', data: r.resim, mimeType: 'image/jpeg' }, { type: 'text', text: r.metin }] }) } catch (e) { return ok({ isError: true, content: [{ type: 'text', text: plainError(e) }] }) } }
+  return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Bilinmeyen istek' } }
+}
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+/** Uzaktaki sohbet bu bilgisayarda iş yaptırırken her değişiklik için sorar: sunucuya sızan biri buraya geçemesin. */
+const permOf = async (p: string): Promise<Permission> => { const x = await chats.permissionOf(p); return RANK[x] > RANK.ask && isRemote(await chats.cwdOf(p)) ? 'ask' : x }
+const who = async (h?: string): Promise<Who | null> => {
+  const k = /^Bearer ([\w-]{20,100})$/.exec(h ?? '')?.[1]; if (!k) return null
+  const p = tokens.get(k); if (p) return { path: p, perm: await permOf(p), key: k, all: await chats.isHelper(p) }
+  const out = getSettings().external ? keyOf('__dis') : undefined; return out && same(k, out) ? { path: '', perm: 'edits', key: k, all: true } : null
+}
+const listen = (want: number) => new Promise<void>((ok, no) => {
+  const s = createServer((q, r) => {
+    const end = (c: number, b?: object) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(b ? JSON.stringify(b) : '') }
+    // Web sayfaları ulaşamasın: yalnız bu bilgisayarın adresi, Origin başlığı olmadan.
+    if ((q.headers.host !== `127.0.0.1:${port}` && !isDoor(q.headers.host)) || q.headers.origin) return end(403)
+    if (q.url !== '/mcp') return end(404)
+    if (q.method !== 'POST') return end(405)
+    let b = ''; q.setEncoding('utf8'); q.on('data', (d) => { b += d; if (b.length > 8e6) q.destroy() })
+    q.on('end', async () => { try { const w = await who(q.headers.authorization); if (!w) return end(401); const off = new AbortController(); w.off = off.signal; r.on('close', () => { if (!r.writableFinished) off.abort() }); const m = JSON.parse(b), l = Array.isArray(m) ? m : [m]
+      // Kullanıcının izni ya da cevabı dakikalar sürebilir: başlık hemen gider, ajan bağlantıyı kopmuş saymaz.
+      if (l.some((x) => x.method === 'tools/call') && /text\/event-stream/.test(q.headers.accept ?? '')) { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); r.write(': bekle\n\n'); const beat = setInterval(() => r.write(': bekle\n\n'), 15000); try { await Promise.all(l.filter((x) => x.id !== undefined && x.method).map(async (x) => { r.write(`event: message\ndata: ${JSON.stringify(await rpc(x, w))}\n\n`) })) } finally { clearInterval(beat); r.end() } return }
+      const out = (await Promise.all(l.filter((x) => x.id !== undefined && x.method).map((x) => rpc(x, w)))); if (!out.length) return end(202); end(200, Array.isArray(m) ? out : out[0]) } catch { if (!r.headersSent) end(400) } })
+  })
+  s.requestTimeout = 0; s.on('error', no); s.listen(want, '127.0.0.1', () => { port = (s.address() as { port: number }).port; http = s; ok() })
+})
+export const boot = async () => {
+  await listen(process.env.ATOLYE_DATA ? 0 : FIXED).catch(() => listen(0))
+  setDoor(port)
+  setOwn((path) => { let k = byPath.get(path); if (!k) { k = randomBytes(24).toString('base64url'); byPath.set(path, k); tokens.set(k, path) } return { id: 'tlkstudio', name: 'tlkstudio', args: [], url: `http://127.0.0.1:${port}/mcp`, on: true, values: { Authorization: `Bearer ${k}` } } })
+}
+/** Yer ya da ad değişince o yola bağlı her şey (sohbet, akış, terminal, anahtar, kart izni) birlikte taşınır. */
+export const shifted = (from: string, to: string) => {
+  accounts.moved(from, to); chats.moved(from, to); flows.moved(from, to); moved(from, to); terms.moved(from, to); fresh.moved(from, to); granted.moved(from, to)
+  const l = getSettings().cards ?? [], n = l.map((p) => (p === from || p.startsWith(from + '/') ? to + p.slice(from.length) : p)); if (n.some((p, i) => p !== l[i])) emit({ type: 'settings', settings: setSettings({ cards: n }) })
+}
+/** Silinenin terminali kapanır, kart izni düşer; aynı adla gelen başka kart izni devralmaz. */
+export const gone = (p: string) => { terms.killIn(p); granted.moved(p); const l = getSettings().cards ?? [], n = l.filter((x) => x !== p && !x.startsWith(p + '/')); if (n.length !== l.length) emit({ type: 'settings', settings: setSettings({ cards: n }) }) }
+/** Taşınan sohbetin anahtarı yeni yola geçer. */
+export const moved = (from: string, to: string) => { browse.moved(from, to); for (const s of born.values()) for (const p of [...s]) if (p === from || p.startsWith(from + '/')) { s.delete(p); s.add(to + p.slice(from.length)) } for (const [k, p] of tokens) if (p === from || p.startsWith(from + '/')) { const n = to + p.slice(from.length); tokens.set(k, n); byPath.delete(p); byPath.set(n, k) } }
+export const external = (on: boolean) => {
+  setSettings({ external: on }); emit({ type: 'settings', settings: getSettings() })
+  if (!on) { setKey('__dis', null); return null }
+  if (port !== FIXED) throw new Error('Bağlantı noktası dolu; TLK Studio’yu yeniden başlatıp dene')
+  let k = keyOf('__dis'); if (!k) { k = randomBytes(24).toString('base64url'); setKey('__dis', k) }
+  return { command: `claude mcp add --scope user --transport http tlkstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${k}"` }
+}
+export const close = () => { http?.closeAllConnections(); http?.close() }

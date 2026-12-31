@@ -1,0 +1,26 @@
+{
+  "id": "kum",
+  "version": "1.0.0",
+  "name": "Kum",
+  "description": "Sıcak tonlu, göz yormayan renkler.",
+  "skin": {
+    "dark": {
+      "--bg": "#161310",
+      "--panel": "#1b1713",
+      "--card": "#211c17",
+      "--up": "#2b251e",
+      "--line": "#3a3229",
+      "--ink": "#efe6d8",
+      "--dim": "#a89c8a"
+    },
+    "light": {
+      "--bg": "#f5efe4",
+      "--panel": "#efe7d9",
+      "--card": "#fbf7ef",
+      "--up": "#e9dfce",
+      "--line": "#d8cbb5",
+      "--ink": "#2e261b",
+      "--dim": "#6f6352"
+    }
+  }
+}

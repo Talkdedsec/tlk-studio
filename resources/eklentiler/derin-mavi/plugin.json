@@ -1,0 +1,26 @@
+{
+  "id": "derin-mavi",
+  "version": "1.0.0",
+  "name": "Derin mavi",
+  "description": "Mavi alt tonlu koyu ve açık renkler.",
+  "skin": {
+    "dark": {
+      "--bg": "#0d1219",
+      "--panel": "#111822",
+      "--card": "#151e2a",
+      "--up": "#1d2938",
+      "--line": "#2a394b",
+      "--ink": "#e2eaf4",
+      "--dim": "#93a4b8"
+    },
+    "light": {
+      "--bg": "#edf2f8",
+      "--panel": "#e4ebf4",
+      "--card": "#f8fafd",
+      "--up": "#dbe5f0",
+      "--line": "#c3d0e0",
+      "--ink": "#182433",
+      "--dim": "#54657a"
+    }
+  }
+}

@@ -1,0 +1,289 @@
+import type { Cut } from './cut'
+// Ana süreç ile arayüz arasındaki sözleşme. Değişirse preload, main ve arayüz birlikte güncellenir.
+export type Builtin = 'claude' | 'codex' | 'gemini' | 'copilot' | 'opencode'
+/** Kullanıcının eklediği yapay zekâlar `ozel-` ile başlar. */
+export type Provider = Builtin | `ozel-${string}`
+export interface Custom { id: Provider; name: string; kind: 'acp' | 'api'; command?: string; args?: string[]; url?: string; model?: string; key?: boolean; /** Adres yalnız chat/completions biçimini konuşuyor. */ chat?: boolean }
+/** auto: yalnız Claude'da; hangi işin sorulacağına kendi denetimi karar verir. Diğerlerinde edits gibi çalışır. */
+export type Permission = 'full' | 'auto' | 'edits' | 'ask' | 'read'
+export type Side = 'top' | 'right' | 'bottom' | 'left'
+
+export interface Step { t: 'step'; id: string; kind: 'read' | 'edit' | 'run' | 'search' | 'web' | 'think' | 'agent' | 'other'; title: string; input?: string; output?: string; status: 'run' | 'ok' | 'fail'; ts?: number; end?: number; /** Düzenlemede eklenen ve çıkan satır. */ add?: number; del?: number; /** Bu adımı yapan yardımcı ajanın adımı. */ of?: string }
+export type Part = { t: 'text'; text: string } | Step
+export interface FileChange { path: string; add: number; del: number; undone?: boolean }
+export interface TurnUndo { before: string; after: string; files: FileChange[]; undone?: boolean; shared?: string[]; /** Değişikliğin yapıldığı klasör. */ cwd?: string }
+export interface Message { id: string; role: 'user' | 'assistant' | 'note'; ts: number; end?: number; parts: Part[]; error?: string; tokens?: number; /** Kullanım hakkı dolduğu için durdu; resets: yenilenme zamanı. */ limit?: { resets?: number }; undo?: TurnUndo; provider?: Provider; skills?: string[]; /** Temizlenen konuşmanın oturumları; geri dönmek için. */ back?: Partial<Record<Provider, string>>; /** Hangi temizleme notuna geri dönüldü. */ ret?: string }
+
+export interface Question { id: string; text: string; options: { label: string; desc?: string }[]; multi?: boolean }
+export interface Ask { id: string; kind: 'tool' | 'question' | 'plan'; title: string; detail?: string; questions?: Question[] }
+export type Decision = { ok: boolean; always?: boolean; answers?: Record<string, string>; /** Reddederken ajana söylenen düzeltme. */ note?: string }
+
+export interface ChatDoc {
+  v: 1
+  provider: Provider
+  model?: string
+  effort?: string
+  permission: Permission
+  cwd?: string
+  /** Ana klasöre ek olarak görebildiği klasörler; dirsNew: ajana henüz söylenmedi. */
+  dirs?: string[]
+  dirsNew?: boolean
+  /** Hangi yapay zekâya programın tanıtımı verildi (sürüm no). */
+  knows?: Partial<Record<string, number>>
+  instructions?: string
+  /** Süren oturuma en son söylenen kalıcı talimatlar. */
+  rules?: string
+  icon?: string
+  sessions: Partial<Record<Provider, string>>
+  carry?: boolean
+  acct?: string
+  /** Bu sohbete özel hesap; '' ana hesap, boşsa klasörün ya da genel seçim. */
+  useAcct?: string
+  /** Her yapay zekânın gördüğü son ileti; geri dönülünce yalnız arada geçenler anlatılır. */
+  marks?: Partial<Record<Provider, string>>
+  later?: Later[]
+  /** Kapanışta sırada bekleyen iletiler. */
+  queue?: { id: string; text: string; skills?: string[] }[]
+  /** Oturumun açıldığı klasör; değişirse oturum yeniden başlar. */
+  at?: string
+  role?: 'yardimci'
+  summary?: string
+  copy?: Copy
+  messages: Message[]
+}
+/** Sohbetin kendi çalışma kopyası (git worktree). base: ana klasöre en son getirilen hal. */
+export interface Copy { dir: string; repo: string; branch: string; base: string; from: string; cwd?: string }
+/** Programın kendi geçmişindeki, TLK Studio dışında başlamış olabilecek konuşma. */
+export interface Past { provider: 'claude' | 'codex'; id: string; title: string; ts: number }
+export interface Skill { id: string; name: string; description: string; source: string }
+export interface FreshInfo { code: string; hash: string; ok: boolean; every: number; last?: number; err?: string; busy?: boolean }
+export interface Device { w: number; h: number; dpr: number; scale: number; ios?: boolean; fresh?: boolean }
+export interface Usage { days: { day: string; tokens: number; turns: number; ms: number }[]; by: { provider: Provider; tokens: number; turns: number; ms: number }[]; hours: number[]; streak: number; files: number; add: number; del: number; since?: number }
+export interface Limit { name: string; used: number; resets?: number; mins?: number }
+export interface FileRow { name: string; path: string; dir: boolean }
+export interface Later { id: string; text: string; at: number; /** Dosya program dışında değiştiği için onay bekliyor. */ held?: boolean; every?: 'hour' | 'five' | 'day' | 'week'; skills?: string[]; /** Yarıda kalan hangi cevabı sürdürecek. */ of?: string }
+export interface Account { id: string; provider: Provider; name: string }
+export interface Server { id: string; name: string; command?: string; args: string[]; url?: string; on: boolean; keys: string[]; scope?: 'all' | 'yardimci' | string[] }
+export interface Plugin { id: string; name: string; version: string; description: string; page?: string; permissions: string[]; skin?: { dark: Record<string, string>; light: Record<string, string> } }
+export interface RemoteState { on: boolean; url?: string; link?: string; qr?: string; error?: string; devices: { id: string; name: string; since: number; seen: number }[] }
+export type ChatStatus = 'idle' | 'working' | 'needs' | 'done' | 'error'
+export interface ChatState { path: string; doc: ChatDoc; status: ChatStatus; asks: Ask[]; queue: { id: string; text: string; by?: string; skills?: string[] }[]; wait?: boolean; /** Bekleme nedeni ve sırası. */ load?: string; /** Son tur kullanım hakkı dolduğu için durdu. */ limited?: boolean; /** Pencereye gönderilmeyen daha eski ileti sayısı. */ more?: number; /** Ajan bu andan beri ses vermiyor. */ quiet?: number; context?: { used: number; size?: number }; cwd: string }
+export type ChatPatch = { path: string; meta?: Partial<Omit<ChatState, 'path' | 'doc'>>; doc?: Partial<Omit<ChatDoc, 'messages'>>; messages?: Message[]; /** Süren cevabın yalnız değişen parçaları: [sıra, parça]. */ part?: { id: string; list: [number, Message['parts'][number]][] }; reset?: boolean }
+
+export type EdgeMode = 'every' | 'free' | 'all' | 'first' | 'some' | 'gather'
+export interface EdgeRule { mode?: EdgeMode; ask?: boolean; when?: string; tries?: number; count?: number; secs?: number; delay?: number; has?: string; judge?: string }
+export interface FlowConf { brief?: string; fresh?: boolean; every?: 'hour' | 'day' | 'week'; at?: number; input?: string; judge?: string; /** Bir çalışmada en çok kaç ileti gidebilir; aşılınca akış durup sorar. */ max?: number; /** En çok kaç dakika çalışabilir. */ mins?: number; /** Bir çalışmada en çok kaç token harcanabilir. */ tokens?: number; /** Kullanıcının elle yazdığı iletinin cevabı da oklardan geçer. */ mine?: boolean; /** Akışı yöneten sohbet. */ chief?: string }
+export interface CanvasNode { id: string; type: 'file' | 'group' | 'link' | 'text'; x: number; y: number; width: number; height: number; color?: string; file?: string; url?: string; label?: string; text?: string; atolye?: { zoom?: number; flow?: FlowConf; folder?: string; /** Klasördeki yeni dosyalar çerçeveye kendiliğinden gelir. */ live?: boolean; /** Çerçeveye bir kez gelmiş dosyalar; kaldırılan geri gelmez. */ seen?: string[]; opacity?: number } }
+export interface CanvasEdge { id: string; fromNode: string; toNode: string; fromSide?: Side; toSide?: Side; atolye?: EdgeRule }
+export interface CanvasDoc { nodes: CanvasNode[]; edges: CanvasEdge[] }
+export type FocusView = 'tiles' | 'free' | 'stage' | 'strip' | 'wall'
+export interface FocusDoc { v: 1; view: FocusView; items: string[]; main?: string; /** Döşemede sütun ve satır payları. */ cols?: number[]; rows?: number[]; /** Serbest düzen. */ cut?: Cut }
+export interface TermDoc { v: 1; cwd?: string; start?: string; /** Akışta sırası gelince çalışan sabit komut. */ step?: string }
+
+export interface VaultEntry { path: string; name: string; dir: boolean; link?: string; mtime: number; children?: VaultEntry[] }
+export interface TrashItem { id: string; path: string; ts: number; links?: Record<string, string> }
+
+export interface FlowPending { id: string; kind: 'ask' | 'route' | 'empty' | 'tries' | 'burst' | 'run'; edge?: string; from: string; to?: string; text: string; why: string; /** Çalışmak için onay bekleyen komut ve klasörü. */ cmd?: string; cwd?: string; /** Program kapanınca yarıda kalan iş. */ cut?: boolean }
+export interface FlowLog { ts: number; text: string }
+export interface FlowState { key: string; canvas: string; group: string; running: boolean; paused: boolean; pending: FlowPending[]; log: FlowLog[]; live: string[]; /** Bu çalışmada giden ileti sayısı ve başlangıcı. */ sent?: number; since?: number; spent?: number }
+
+export interface ProviderInfo { id: Provider; name: string; found: boolean; path?: string; hint: string }
+export interface ModelInfo { id: string; name: string; efforts?: string[] }
+
+/** got: süren indirmede inen bayt; size: kalan indirmenin toplamı. */
+export interface VoiceState { able: boolean; ready: boolean; gpu: boolean; size: number; got: number | null; /** Mac ve Linux'ta önce çalıştırılacak kurulum satırı. */ tool?: string }
+export interface Settings {
+  /** Program dili; boşsa Windows'un dili. */
+  lang?: 'tr' | 'en'
+  /** Konuşma dili. */
+  voice?: 'tr' | 'en' | 'auto'
+  vault: string
+  theme: 'dark' | 'light' | 'system'
+  accent: string
+  scale: number
+  grid: 'dots' | 'lines' | 'none'
+  wallpaper?: string
+  dim: number
+  /** Nokta baskı arka plan: mürekkep, nokta boyu, belirginlik ve kendi resmini noktalama. */
+  tone?: string
+  cell?: number
+  power?: number
+  dots?: boolean
+  provider: Provider
+  permission: Permission
+  models: Partial<Record<Provider, string>>
+  instructions: string
+  notify: boolean
+  sidebar: number
+  accounts?: Account[]
+  account?: Partial<Record<Provider, string>>
+  /** Kasa klasörüne özel hesap: klasör → yapay zekâ → hesap ('' ana hesap). */
+  dirAccounts?: Record<string, Partial<Record<Provider, string>>>
+  servers?: Server[]
+  plugins?: string[]
+  skin?: string
+  customs?: Custom[]
+  external?: boolean
+  /** Sohbetler içteki tarayıcıyı kullanabilir (boşsa açık) ve kullanıcının kendi tarayıcısını kullanabilir (boşsa kapalı). */
+  webIn?: boolean
+  webMine?: boolean
+  /** Sohbetler programı yönetebilir: tuval, not, kart, başka sohbet (boşsa açık). */
+  studio?: boolean
+  /** Yeni sohbet adını ilk iletiden alsın (boşsa açık). */
+  autoName?: boolean
+  keys?: Record<string, string>
+  tray?: boolean
+  autostart?: boolean
+  awake?: 'off' | 'work' | 'on'
+  guard?: number
+  /** İşlemci bu yüzdenin üstünde beş saniye kalırsa yeni turlar bekler; 0 kapalı. */
+  guardCpu?: number
+  /** Hak dolunca aynı yapay zekânın başka hesabına geç. */
+  autoSwitch?: boolean
+  sleep?: number
+  skills?: string[]
+  cards?: string[]
+  sound?: 'off' | 'soft' | 'bell' | 'tick' | 'low'
+  events?: { done?: boolean; needs?: boolean; error?: boolean; limit?: boolean; flow?: boolean }
+  /** Kenar çubuğunda elle verilen sıra: klasör yolu → içindekiler. */
+  order?: Record<string, string[]>
+  /** 3: piksel karşılama ekranı görüldü. */
+  toured?: boolean | 2 | 3
+  /** Piksel manzara kıpırdamasın. */
+  still?: boolean
+  density?: 'tight' | 'normal'
+  text?: number
+  calm?: boolean
+  map?: boolean
+  /** Tarayıcı kartında son seçilen telefon. */
+  phone?: string
+  /** Dosya panelinde yazılanlar kendiliğinden kaydedilsin. */
+  autoSave?: boolean
+  /** Dosyaların açılacağı düzenleyici. */
+  editor?: 'vscode' | 'cursor' | 'windsurf' | 'zed' | 'folder'
+  /** Pildeyken hareketi ve arka planı durdur (boşsa açık). */
+  saver?: boolean
+  /** false: ekran kartı kullanılmaz; yeniden başlatınca geçerli olur. */
+  gpu?: boolean
+  /** Günde bir yeni sürüm denetle. */
+  updates?: boolean
+  tabs: string[]
+  active?: string
+  split?: string
+  views: Record<string, { x: number; y: number; z: number }>
+}
+
+export interface SearchHit { kind: 'chat' | 'note' | 'file'; path: string; line?: number; text: string; /** Bulunan ileti. */ msg?: string }
+
+export interface Api {
+  settings: { get(): Promise<Settings>; set(p: Partial<Settings>): Promise<Settings> }
+  vault: {
+    tree(): Promise<VaultEntry[]>
+    read(path: string): Promise<string>
+    /** base: yazanın gördüğü son hal. Dosya bu arada değiştiyse eklenenler korunur; kaydedilen metin döner. */
+    write(path: string, text: string, base?: string): Promise<string>
+    create(dir: string, name: string, ext: string, text: string): Promise<string>
+    mkdir(dir: string, name: string): Promise<string>
+    rename(path: string, name: string): Promise<string>
+    move(path: string, dir: string): Promise<string>
+    remove(path: string): Promise<string>
+    restore(id: string): Promise<string>
+    trash(): Promise<TrashItem[]>
+    link(dir: string, unlink?: boolean, remote?: string): Promise<string | null>
+    savePicture(dir: string, name: string, data: ArrayBuffer): Promise<string>
+    importFile(dir: string, abs: string): Promise<string>
+    pickFolder(): Promise<string | null>
+    pickVault(): Promise<string | null>
+    pickWallpaper(): Promise<string | null>
+    reveal(path: string): Promise<void>
+    search(q: string): Promise<SearchHit[]>
+  }
+  chat: {
+    open(path: string, all?: boolean): Promise<ChatState>
+    older(path: string, before: string): Promise<{ messages: Message[]; more: number }>
+    send(path: string, text: string, skills?: string[]): Promise<void>
+    stop(path: string): Promise<void>
+    unqueue(path: string, id: string): Promise<void>
+    /** Sıradaki iletiyi beklemeden çalışan ajana söyler. */
+    steer(path: string, id: string): Promise<void>
+    past(path: string): Promise<Past[]>
+    resume(path: string, p: Past): Promise<string>
+    decide(path: string, ask: string, d: Decision): Promise<void>
+    set(path: string, p: Partial<Pick<ChatDoc, 'provider' | 'model' | 'effort' | 'permission' | 'cwd' | 'dirs' | 'instructions' | 'icon' | 'useAcct'>>): Promise<void>
+    clear(path: string): Promise<void>
+    /** Temizlenmiş konuşmaya geri döner. */
+    back(path: string, note: string): Promise<void>
+    /** Sessiz kalan ajanı beklemeyi sürdürür. */
+    calm(path: string): Promise<void>
+    laterNow(path: string, id: string): Promise<void>
+    branch(path: string, message: string): Promise<string>
+    undo(path: string, message: string, file?: string): Promise<string>
+    diff(path: string, message: string, file: string): Promise<string>
+    copyDiff(path: string): Promise<{ path: string; add: number; del: number; text: string }[]>
+    later(path: string, item: Omit<Later, 'id'>): Promise<void>
+    unlater(path: string, id: string): Promise<void>
+    /** Hak dolunca yarıda kalan turu sonra ya da başka yapay zekâ veya hesapla sürdürür. */
+    again(path: string, message: string, how: { at?: number; provider?: Provider; account?: string | null }): Promise<void>
+    copy(path: string, act: 'start' | 'status' | 'bring' | 'drop' | 'commit', text?: string): Promise<{ files: number; note?: string }>
+    assistant(): Promise<string>
+    /** Özel sekmeyi geliştiren sohbet; yoksa açılır. */
+    tab(path: string): Promise<string>
+    compact(path: string): Promise<void>
+    list(): Promise<{ path: string; status: ChatStatus; ts: number; last: string }[]>
+  }
+  files: { list(of: string, dir: string): Promise<FileRow[]>; read(of: string, p: string, since?: number): Promise<{ path: string; text?: string; image?: string; mtime: number; big?: boolean; /** UTF-8 değil: yalnız okunur. */ old?: boolean; same?: boolean }>; write(of: string, p: string, text: string, mtime: number): Promise<number>; find(of: string, p: string): Promise<{ path: string; line?: number } | null>; changes(of: string): Promise<{ path: string; state: string }[]>; diff(of: string, p: string): Promise<string>; editor(of: string, p: string, line?: number): Promise<void>; match(of: string, q: string): Promise<FileRow[]>; pictures(of: string, list: string[]): Promise<string[]> }
+  skills: { list(): Promise<Skill[]>; sources(): Promise<{ id: string; name: string; count: number }[]>; read(id: string): Promise<string>; save(name: string, text: string): Promise<void>; remove(id: string): Promise<void>; toggle(id: string, on: boolean): Promise<Settings>; import(): Promise<number>; folder(): Promise<string | null> }
+  usage: { get(): Promise<Usage>; limits(): Promise<Limit[]>; load(): Promise<{ total: number; free: number; own: number; cpu: number; agents: string[] }>; /** Ajanların tuttuğu bellek; 'codex:' ortak süreçtir. */ memory(): Promise<{ path: string; bytes: number }[]>; rest(path: string): Promise<void> }
+  customs: { save(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<Settings>; remove(id: Provider): Promise<Settings>; /** Bağlantıyı dener. */ test(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<{ ok: boolean; chat?: boolean; models?: number; why?: string }> }
+  card: { get(path: string): Promise<unknown>; set(path: string, data: unknown): Promise<void>; send(path: string, text: string): Promise<string>; emit(path: string, text: string): Promise<boolean>; fresh(path: string): Promise<FreshInfo | null>; allow(path: string, hash: string, every: number): Promise<void>; forbid(path: string): Promise<void>; refresh(path: string): Promise<void> }
+  workspace: { export(): Promise<string | null>; import(): Promise<string | null> }
+  /** Pencerenin verilen parçasını resim olarak kaydettirir. */
+  copy(text: string): Promise<void>
+  copied(): Promise<string>
+  picture(box: { x: number; y: number; width: number; height: number }, name: string): Promise<string | null>
+  web: { shot(id: number, box: { x: number; y: number; width: number; height: number }): Promise<string>; device(id: number, d: Device | null): Promise<void>; /** Ajanın sayfası ekranda hazır. */ greet(of: string, id: number): Promise<void>; /** Kullanıcının tarayıcısına bağlanmayı dener. */ mine(): Promise<{ name: string }> }
+  external(on: boolean): Promise<{ command: string } | null>
+  agents: { providers(): Promise<ProviderInfo[]>; models(p: Provider): Promise<ModelInfo[]> }
+  accounts: { add(p: Provider, name: string): Promise<string>; use(p: Provider, id?: string): Promise<Settings>; remove(id: string): Promise<Settings>; /** Programın kendi bildirdiği giriş durumu; bildirmiyorsa null. */ status(p: Provider, id?: string): Promise<{ in: boolean; plan?: string } | null>; logout(p: Provider, id?: string): Promise<void>; /** Klasöre özel hesap; undefined seçimi kaldırır. */ folder(dir: string, p: Provider, id?: string): Promise<Settings> }
+  servers: { save(s: Omit<Server, 'id' | 'keys'> & { id?: string }, values: Record<string, string>): Promise<Settings>; remove(id: string): Promise<Settings>; found(): Promise<{ name: string; from: string }[]>; adopt(name: string, from: string): Promise<Settings> }
+  plugins: { list(): Promise<Plugin[]>; install(): Promise<Plugin | null>; toggle(id: string, on: boolean): Promise<Settings>; remove(id: string): Promise<Settings>; sample(): Promise<string>; /** Programla gelen hazır eklentiler. */ ready(): Promise<Plugin[]>; add(id: string): Promise<Plugin> }
+  remote: { get(): Promise<RemoteState>; toggle(on: boolean): Promise<RemoteState>; renew(): Promise<RemoteState>; unpair(id: string): Promise<RemoteState> }
+  openWindow(path: string): Promise<void>
+  /** Programı yeniden başlatır (dil değişince). */
+  restart(): Promise<void>
+  /** Sesle yazma: 16 kHz tek kanal WAV verilir, metin döner. */
+  voice: { state(): Promise<VoiceState>; install(): Promise<VoiceState>; cancel(): Promise<void>; remove(): Promise<VoiceState>; warm(): Promise<void>; hear(wav: ArrayBuffer): Promise<string> }
+  term: { open(id: string, cwdOf: string, cols: number, rows: number): Promise<{ back: string; wait?: string }>; write(id: string, d: string): void; resize(id: string, c: number, r: number): void; kill(id: string): Promise<void>; /** Terminal açılınca çalışacak komut; kullanıcı yazdığı için izinli sayılır. */ start(path: string, cmd: string): Promise<void> }
+  flow: {
+    get(canvas: string): Promise<FlowState[]>
+    start(canvas: string, group: string, text: string, lines: boolean, how?: 'add' | 'again'): Promise<void>
+    stop(canvas: string, group: string): Promise<void>
+    pause(canvas: string, group: string, on: boolean): Promise<void>
+    /** Kendiliğinden başlama kullanıcı tarafından seçildi; kaydı olmayan zamanlama çalışmaz. */
+    clock(canvas: string, group: string, every?: string, input?: string): Promise<void>
+    settle(canvas: string, group: string, id: string, action: 'keep' | 'drop' | 'back' | 'skip', text?: string): Promise<void>
+    allowed(clear?: boolean): Promise<{ cwd: string; cmd: string }[]>
+  }
+  pdf(name: string, html: string): Promise<string | null>
+  /** Yayınlanmış son sürüm; henüz yayın yoksa none. */
+  update(): Promise<{ now: string; last?: string; url?: string; none?: boolean }>
+  openExternal(url: string): Promise<void>
+  pathOf(f: File): string
+  on(cb: (e: AppEvent) => void): () => void
+}
+export type AppEvent =
+  | { type: 'chat'; patch: ChatPatch }
+  | { type: 'vault' }
+  /** Kullanıcının görmesi gereken sorun. */
+  | { type: 'say'; text: string }
+  | { type: 'file'; path: string }
+  | { type: 'moved'; from: string; to: string }
+  | { type: 'term'; id: string; data: string }
+  | { type: 'termExit'; id: string }
+  | { type: 'flow'; state: FlowState }
+  | { type: 'goto'; path: string; focus?: boolean }
+  | { type: 'settings'; settings: Settings }
+  /** Ajan içteki tarayıcıda sayfa açtı ya da kapattı. */
+  | { type: 'web'; of: string; open: boolean }
+  | { type: 'remote'; state: RemoteState }
+  | { type: 'voice'; state: VoiceState }

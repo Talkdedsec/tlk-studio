@@ -1,0 +1,150 @@
+{
+  "name": "tlk-studio",
+  "productName": "TLK Studio",
+  "version": "0.1.0",
+  "description": "A free desktop workspace that runs AI coding agents side by side on one canvas",
+  "author": "Talkdedsec",
+  "license": "MIT",
+  "homepage": "https://talkdedsec.github.io/tlk-studio/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Talkdedsec/tlk-studio.git"
+  },
+  "bugs": "https://github.com/Talkdedsec/tlk-studio/issues",
+  "private": true,
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "dist": "electron-vite build && electron-builder --win",
+    "dist:mac": "electron-vite build && electron-builder --mac",
+    "dist:linux": "electron-vite build && electron-builder --linux"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@babel/parser": "^7.29.21",
+    "@babel/traverse": "^7.29.20",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "highlight.js": "^11.13.0",
+    "lucide-react": "^1.97.0",
+    "magic-string": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.1"
+  },
+  "build": {
+    "appId": "com.talkdedsec.tlkstudio",
+    "productName": "TLK Studio",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "resources/**",
+      "package.json",
+      "!node_modules/node-pty/{deps,src,third_party}/**",
+      "!**/*.pdb"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**",
+      "resources/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "TLK-Studio-Setup-${version}.${ext}",
+      "files": [
+        "out/**",
+        "resources/**",
+        "package.json",
+        "!node_modules/node-pty/build/**",
+        "!node_modules/node-pty/prebuilds/{darwin,linux}*/**",
+        "!node_modules/node-pty/prebuilds/win32-arm64/**"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "TLK Studio"
+    },
+    "electronLanguages": [
+      "tr",
+      "en-US"
+    ],
+    "afterPack": "build/sade.cjs",
+    "compression": "maximum",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "artifactName": "TLK-Studio-${version}-${arch}.${ext}",
+      "files": [
+        "out/**",
+        "resources/**",
+        "package.json",
+        "!node_modules/node-pty/build/**",
+        "!node_modules/node-pty/prebuilds/{win32,linux}*/**"
+      ],
+      "icon": "resources/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "electronLanguages": [
+        "tr",
+        "en"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "TLK Studio uses the microphone only while you dictate. Audio never leaves your computer."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development",
+      "artifactName": "TLK-Studio-${version}-${arch}.${ext}",
+      "files": [
+        "out/**",
+        "resources/**",
+        "package.json",
+        "!node_modules/node-pty/prebuilds/{win32,darwin}*/**",
+        "!node_modules/node-pty/build/!(Release)/**",
+        "!node_modules/node-pty/build/Release/{obj.target,.deps}/**"
+      ],
+      "icon": "resources/icon.png",
+      "executableName": "tlk-studio",
+      "maintainer": "Talkdedsec <talkdedsec@users.noreply.github.com>",
+      "synopsis": "AI coding agents side by side on one canvas"
+    }
+  }
+}

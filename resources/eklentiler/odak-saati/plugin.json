@@ -1,0 +1,8 @@
+{
+  "id": "odak-saati",
+  "version": "1.0.0",
+  "name": "Odak saati",
+  "description": "25 dakika çalış, 5 dakika ara ver.",
+  "page": "index.html",
+  "permissions": []
+}

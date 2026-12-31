@@ -1,0 +1,10 @@
+{
+  "id": "durum-panosu",
+  "version": "1.0.0",
+  "name": "Durum panosu",
+  "description": "Bütün sohbetleri bekleyen, çalışan ve biten diye gruplar.",
+  "page": "index.html",
+  "permissions": [
+    "chats.read"
+  ]
+}

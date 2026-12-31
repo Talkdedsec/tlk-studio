@@ -1,0 +1,37 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { Api, AppEvent } from '@shared/types'
+/** Ajanın gözü olan görünmez pencere: yalnız okuyan istekler geçer, kalanı sessizce boş döner. */
+const bak = process.argv.find((x) => x.startsWith('--tlk-bak=:'))?.slice(11)
+const READS = new Set(['settings.get', 'vault.tree', 'vault.read', 'vault.trash', 'chat.open', 'chat.older', 'chat.list', 'agents.providers', 'flow.get', 'files.pictures', 'files.match', 'skills.list', 'usage.get', 'card.get', 'card.fresh', 'plugins.list'])
+const c = (n: string) => (...a: unknown[]) => (bak === undefined || READS.has(n) ? ipcRenderer.invoke(n, ...a) : Promise.resolve(undefined))
+const group = (g: string, names: string[]) => Object.fromEntries(names.map((n) => [n, c(`${g}.${n}`)]))
+const api = {
+  settings: group('settings', ['get', 'set']),
+  vault: group('vault', ['tree', 'read', 'write', 'create', 'mkdir', 'rename', 'move', 'remove', 'restore', 'trash', 'link', 'savePicture', 'importFile', 'pickFolder', 'pickVault', 'pickWallpaper', 'reveal', 'search']),
+  chat: group('chat', ['open', 'older', 'send', 'stop', 'unqueue', 'steer', 'past', 'resume', 'decide', 'set', 'clear', 'back', 'calm', 'laterNow', 'branch', 'undo', 'diff', 'list', 'later', 'unlater', 'again', 'copy', 'copyDiff', 'assistant', 'compact', 'tab']),
+  agents: group('agents', ['providers', 'models']),
+  term: { ...group('term', ['open', 'kill', 'start']), write: (i: string, d: string) => { if (bak === undefined) ipcRenderer.send('term.write', i, d) }, resize: (i: string, x: number, y: number) => { if (bak === undefined) ipcRenderer.send('term.resize', i, x, y) } },
+  flow: group('flow', ['get', 'start', 'stop', 'pause', 'settle', 'allowed', 'clock']),
+  accounts: group('accounts', ['add', 'use', 'remove', 'status', 'logout', 'folder']),
+  servers: group('servers', ['save', 'remove', 'found', 'adopt']),
+  files: group('files', ['list', 'read', 'write', 'find', 'changes', 'diff', 'editor', 'match', 'pictures']),
+  skills: group('skills', ['list', 'sources', 'read', 'save', 'remove', 'toggle', 'import', 'folder']),
+  usage: group('usage', ['get', 'limits', 'load', 'memory', 'rest']),
+  customs: group('customs', ['save', 'remove', 'test']),
+  card: group('card', ['get', 'set', 'send', 'emit', 'fresh', 'allow', 'forbid', 'refresh']),
+  workspace: group('workspace', ['export', 'import']),
+  web: group('web', ['shot', 'device', 'greet', 'mine']),
+  external: c('external'),
+  picture: c('picture'), pdf: c('pdf'), update: c('update'), copy: c('copy'), copied: c('copied'),
+  plugins: group('plugins', ['list', 'install', 'toggle', 'remove', 'sample', 'ready', 'add']),
+  remote: group('remote', ['get', 'toggle', 'renew', 'unpair']),
+  openWindow: c('openWindow'),
+  restart: c('restart'),
+  voice: group('voice', ['state', 'install', 'cancel', 'remove', 'warm', 'hear']),
+  openExternal: c('openExternal'),
+  pathOf: (f: File) => webUtils.getPathForFile(f),
+  on: (cb: (e: AppEvent) => void) => { const h = (_: unknown, e: AppEvent) => cb(e); ipcRenderer.on('event', h); return () => ipcRenderer.off('event', h) }
+} as unknown as Api
+contextBridge.exposeInMainWorld('api', api); if (bak !== undefined) contextBridge.exposeInMainWorld('bakis', decodeURIComponent(bak))
+// Dil, sayfanın yazıları yüklenmeden önce bilinmeli.
+contextBridge.exposeInMainWorld('dil', process.argv.includes('--tlk-dil=en') ? 'en' : 'tr')

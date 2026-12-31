@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><style>body{font:14px system-ui;margin:24px;color:var(--ink);background:var(--card)}button,textarea{font:inherit;color:inherit;background:var(--up);border:1px solid var(--line);border-radius:8px;padding:8px 12px}#p{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}h3{margin:0 0 8px;font-size:13px;color:var(--dim)}section div{padding:9px 11px;margin:6px 0;background:var(--up);border-radius:8px;overflow-wrap:anywhere}</style>
+<div id="p"></div>
+<script>
+const grup = [['Seni bekliyor', ['needs', 'error']], ['Çalışıyor', ['working']], ['Bitti', ['done']], ['Boşta', ['idle']]]
+const el = (t, x) => Object.assign(document.createElement(t), x ? { textContent: x } : {})
+async function yaz() { const s = await atolye('chats.list'); p.replaceChildren(...grup.map(([ad, d]) => { const k = el('section'), l = s.filter((c) => d.includes(c.status)); k.append(el('h3', ad + ' · ' + l.length), ...l.map((c) => el('div', c.path.replace(/\.chat$/, '')))); return k })) }
+yaz(); setInterval(yaz, 3000)
+</script>
