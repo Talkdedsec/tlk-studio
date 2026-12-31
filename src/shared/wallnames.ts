@@ -1,5 +1,5 @@
-/** Nokta baskı resimleri; ton dosyaları resources/duvar/hazir-<ad>.webp. */
-export const NAMES: Record<string, string> = { 'nokta-bulut': 'Bulut', 'nokta-dag': 'Dağ', 'nokta-dalga': 'Dalga', 'nokta-kumul': 'Kumul', 'nokta-orman': 'Sisli orman', 'nokta-kus': 'Kuş sürüsü', 'nokta-balina': 'Balina', 'nokta-agac': 'Yalnız ağaç', 'nokta-ay': 'Ay', 'nokta-heykel': 'Heykel', 'nokta-el': 'Eller', 'nokta-damla': 'Damla', 'nokta-cicek': 'Gelincik' }
+/** Nokta baskı resimleri; ton dosyaları resources/duvar/hazir-<ad>.webp; Gezegen ve sonrası dosyasızdır, draw.ts çizer. */
+export const NAMES: Record<string, string> = { 'nokta-bulut': 'Bulut', 'nokta-dag': 'Dağ', 'nokta-dalga': 'Dalga', 'nokta-kumul': 'Kumul', 'nokta-orman': 'Sisli orman', 'nokta-kus': 'Kuş sürüsü', 'nokta-balina': 'Balina', 'nokta-agac': 'Yalnız ağaç', 'nokta-ay': 'Ay', 'nokta-heykel': 'Heykel', 'nokta-el': 'Eller', 'nokta-damla': 'Damla', 'nokta-cicek': 'Gelincik', 'nokta-gezegen': 'Gezegen', 'nokta-gokada': 'Gökada', 'nokta-dugum': 'Düğüm', 'nokta-sarmal': 'Sarmal', 'nokta-arazi': 'Akan arazi', 'nokta-harita': 'Eş yükselti', 'nokta-kivrim': 'Kıvrım', 'nokta-lav': 'Lav', 'nokta-huni': 'Huni', 'nokta-halka': 'Su halkaları' }
 export const AUTO = 'nokta-oto'
 /** Günün saatine göre değişen resim. */
 export const byHour = (h = new Date().getHours()) => (h < 6 ? 'nokta-ay' : h < 9 ? 'nokta-orman' : h < 12 ? 'nokta-dag' : h < 15 ? 'nokta-bulut' : h < 18 ? 'nokta-kumul' : h < 21 ? 'nokta-dalga' : 'nokta-agac')

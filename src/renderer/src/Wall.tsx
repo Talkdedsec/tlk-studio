@@ -21,7 +21,7 @@ export const PixScene = memo(({ id, still, power = 1, cell = 3 }: { id: string; 
     const box = ref.current!, c = document.createElement('canvas'), key = ++serial, w = boss()
     const fit = () => { const x = Math.max(1, Math.ceil(box.clientWidth / cell)), y = Math.max(1, Math.ceil(box.clientHeight / cell)); c.style.width = `${x * cell}px`; c.style.height = `${y * cell}px`; return { w: x, h: y } }
     box.append(c); const o = c.transferControlToOffscreen()
-    w.postMessage({ op: 'play', key, canvas: o, url: wallUrl(NAMES[id] ? `hazir-${id}.webp` : id), auto: !NAMES[id], at: AT[id] ?? 0.5, ink: inkOf(tone, dark, power), move: !still && !calm && !matchMedia('(prefers-reduced-motion:reduce)').matches, ...fit() }, [o])
+    w.postMessage({ op: 'play', key, canvas: o, id, url: wallUrl(NAMES[id] ? `hazir-${id}.webp` : id), auto: !NAMES[id], at: AT[id] ?? 0.5, ink: inkOf(tone, dark, power), move: !still && !calm && !matchMedia('(prefers-reduced-motion:reduce)').matches, ...fit() }, [o])
     const ro = new ResizeObserver(() => w.postMessage({ op: 'size', key, ...fit() })); ro.observe(box)
     return () => { ro.disconnect(); w.postMessage({ op: 'stop', key }); c.remove() }
   }, [id, still, power, calm, cell, tone, dark])
