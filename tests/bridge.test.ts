@@ -29,6 +29,6 @@ test('eski biçimli adres iki yönde çevrilir', async () => {
 })
 test('anahtarsız ve bilinmeyen adla çeviriciye girilemez', async () => { const u = await bridge('ozel-a'); expect((await ask({}, u.replace(/\/[0-9a-f]{36}\//, '/yanlis/'))).status).toBe(403); expect((await ask({}, u.replace('ozel-a', 'ozel-b'))).status).toBe(403) })
 test('adres denemesi biçimi ve anahtarı anlar', async () => {
-  expect(await probe(url, 'anahtar')).toEqual({ ok: true, chat: true, models: 2 }); expect((await probe(url, 'kotu')).why).toContain('Anahtar'); expect((await probe('http://127.0.0.1:9/v1')).ok).toBe(false)
+  expect(await probe(url, 'anahtar')).toEqual({ ok: true, chat: true, models: 2, names: ['m1', 'm2'] }); expect((await probe(url, 'kotu')).why).toContain('Anahtar'); expect((await probe('http://127.0.0.1:9/v1')).ok).toBe(false)
   expect(toChat({ model: 'm', input: [{ type: 'custom_tool_call', call_id: 'k', name: 'yama', input: 'metin' }], tools: [{ type: 'custom', name: 'yama' }] }).body.messages[0].tool_calls[0].function.arguments).toBe('{"input":"metin"}')
 })

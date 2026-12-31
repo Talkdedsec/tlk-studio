@@ -17,6 +17,7 @@ import { getSettings, setSettings } from './settings'
 import { models, providers } from './agents'
 import { keyOf, setKey, setOwn, webOn } from './servers'
 import * as board from './board'
+import * as bring from './bring'
 import * as browse from './browse'
 import * as chats from './chats'
 import * as files from './files'
@@ -260,8 +261,13 @@ const TOOLS: Record<string, Tool> = {
   cop: { ro: true, d: 'Çöpteki dosyalar (3 gün saklanır).', p: {}, run: () => vault.trash().slice(-50).reverse().map((t) => ({ kimlik: t.id, yol: t.path, silindi: new Date(t.ts).toLocaleString(LOC) })) },
   geri_getir: { d: 'Çöpteki dosyayı geri getirir.', p: { kimlik: S('cop içindeki kimlik') }, need: ['kimlik'], run: async (a) => ({ yol: await vault.restore(a.kimlik) }) },
   proje_bagla: { d: 'Kasa klasörünü bilgisayardaki proje klasörüne bağlar; içindeki sohbetler orada çalışır.', p: { klasor: S('Kasa klasörü'), hedef: S('Bilgisayardaki tam yol') }, need: ['klasor', 'hedef'], check: (a) => { if (!isAbsolute(a.hedef) || !existsSync(a.hedef) || !statSync(a.hedef).isDirectory()) throw new Error('Hedef klasör bulunamadı'); if (!statSync(vault.abs(there(a.klasor))).isDirectory()) throw new Error('Kasada böyle bir klasör yok') }, risky: (a) => `${a.klasor} klasöründeki sohbetler şurada çalışacak: ${a.hedef}`, run: async (a) => { vault.setLink(a.klasor, a.hedef); chats.relinked(); return 'Bağlandı' } },
+  tasima_bak: { ro: true, d: 'Kullanıcının bilgisayarındaki diğer programlarda (Claude Code, Codex, Cursor…) duran beceri, bağlantı, API ve projelerin dökümü. Kullanıcı TLK Studio’ya geçmek, kurulumunu incelettirmek ya da bir şeyi getirmek isterse önce bunu çağır ve içindeki nasil bölümüne uy.', p: {}, run: () => bring.report() },
+  tasima_getir: { d: 'tasima_bak ile bulunanlardan seçilenleri TLK Studio’ya ekler. Kullanıcı her seferinde onaylar.', p: { beceriler: L('beceri kimlikleri'), baglantilar: L('bağlantı kimlikleri'), apiler: L('API kimlikleri') }, risky: async (a) => { const x = await bring.about(picked(a)); plans.set(a, x.plan); return x.text }, run: async (a) => { const p = plans.get(a); if (!p) throw new Error('Kullanıcı izin vermedi'); const r = await bring.take(p); return { eklenen: r.n, olmayan: r.bad.map((x) => `${x.name}: ${x.why}`) } } },
   kalan_hak: { ro: true, d: 'Yapay zekâların kalan kullanım hakkı.', p: {}, run: async () => (await limits()).map((l) => ({ ad: l.name, sure: l.mins ? (l.mins >= 1440 ? `${Math.round(l.mins / 1440)} günlük` : `${Math.round(l.mins / 60)} saatlik`) : undefined, kullanilan: `%${Math.round(l.used)}`, yenilenme: l.resets ? new Date(l.resets).toLocaleString(LOC) : undefined })) }
 }
+/** Kullanıcının gördüğü döküm; ekleme yalnız bununla yapılır. */
+const plans = new WeakMap<Args, Awaited<ReturnType<typeof bring.about>>['plan']>()
+const picked = (a: Args) => { const l = (x: unknown) => (Array.isArray(x) ? x.map(String) : []); return { servers: l(a.baglantilar), apis: l(a.apiler), skills: l(a.beceriler) } }
 const NO = N('Öğenin köşeli ayraçtaki numarası')
 const WEB: Record<string, Tool> = {
   web_ac: { d: 'Tarayıcıda sayfa açar, içeriğini ve tıklanabilen öğeleri numaralarıyla verir. Yaptığın siteyi denemek ya da bir sayfaya bakmak için kullan. nerede: "ic" TLK Studio içindeki tarayıcı (varsayılan), "benim" kullanıcının açık hesaplarıyla kendi tarayıcısı; ikincisini yalnız kullanıcı isterse ya da onun girişi gerekiyorsa kullan. Satın alma, ödeme, ileti gönderme ve silmeyi kullanıcı açıkça istemedikçe yapma.', p: { adres: S('http ya da https adresi'), nerede: E(['ic', 'benim'], 'Hangi tarayıcı') }, need: ['adres'], run: browse.act.ac },
@@ -331,7 +337,7 @@ export const gateOf = async (name: string, a: Args, w: Who): Promise<string | fa
   if (a.tuval && !(a.tuval === HERE && name === 'not_yaz')) there(canvas(a.tuval)); if (EXISTS.has(name) && a.yol) there(a.yol)
   if (name !== 'cerceve') for (const p of [...(Array.isArray(a.yollar) ? a.yollar : []), ...(Array.isArray(a.sohbetler) ? a.sohbetler : [])]) there(p)
   await t.check?.(a, w)
-  if (t.ro || (w.perm === 'full' && !['beceri_yaz', 'mod_yaz'].includes(name))) return false
+  if (t.ro || (w.perm === 'full' && !['beceri_yaz', 'mod_yaz', 'tasima_getir'].includes(name))) return false
   if (w.perm === 'read') throw new Error('Bu sohbet salt okunur; değişiklik yapamaz')
   const r = [await t.risky?.(a, w), await meddles(name, a, w)].filter(Boolean).join('\n'); return r || (w.perm === 'ask' ? Object.entries(a).map(([k, v]) => `${k}: ${typeof v === 'string' ? v.slice(0, 300) : JSON.stringify(v).slice(0, 300)}`).join('\n') || name : false)
 }

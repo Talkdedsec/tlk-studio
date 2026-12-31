@@ -19,7 +19,7 @@
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "dist": "electron-vite build && electron-builder --win --publish never && node build/tasinabilir.cjs",
+    "dist": "electron-vite build && electron-builder --win --publish never && node build/kurulum.cjs && node build/tasinabilir.cjs",
     "dist:mac": "electron-vite build && electron-builder --mac --publish never",
     "dist:linux": "electron-vite build && electron-builder --linux --publish never"
   },
@@ -93,7 +93,6 @@
         "en_US",
         "tr_TR"
       ],
-      "installerSidebar": "build/kurulum-yan.bmp",
       "uninstallerSidebar": "build/kurulum-yan.bmp",
       "installerHeader": "build/kurulum-ust.bmp",
       "include": "build/kurulum.nsh"

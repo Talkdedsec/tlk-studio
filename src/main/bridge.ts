@@ -5,6 +5,8 @@ import { keyOf } from './servers'
 
 /** Yalnız eski “chat/completions” biçimini konuşan adresleri Codex'in beklediği “responses” biçimine çevirir. Yalnız bu bilgisayardan ve anahtarla ulaşılır. */
 const secret = randomBytes(18).toString('hex')
+/** Anthropic model listesini kendi başlığıyla ister; ötekiler Bearer bekler. */
+export const auth = (url: string, k?: string): Record<string, string> => (k ? { authorization: `Bearer ${k}`, ...(/^https:\/\/api\.anthropic\.com\//.test(url) ? { 'x-api-key': k, 'anthropic-version': '2023-06-01' } : {}) } : {})
 let srv: Promise<string> | undefined, box: Server | undefined
 const text = (c: any): any => (typeof c === 'string' ? c : (c ?? []).some((x: any) => x.type === 'input_image') ? c.map((x: any) => (x.type === 'input_image' ? { type: 'image_url', image_url: { url: x.image_url } } : { type: 'text', text: x.text ?? '' })) : (c ?? []).map((x: any) => x.text ?? '').join(''))
 export const toChat = (b: any) => {
@@ -55,8 +57,11 @@ export const bridge = (id: string) => (srv ??= new Promise<string>((ok, no) => {
       const gone = new AbortController(); res.on('close', () => gone.abort())
       try {
         const { body, custom } = toChat(JSON.parse(Buffer.concat(parts).toString('utf8'))), k = keyOf(c.id)
-        const r = await fetch(c.url!.replace(/\/$/, '') + '/chat/completions', { method: 'POST', signal: gone.signal, headers: { 'content-type': 'application/json', ...(k ? { authorization: `Bearer ${k}` } : {}) }, body: JSON.stringify(body) })
-        if (!r.ok) return fail(r.status, (await r.text()).slice(0, 600)); await answer(r, res, custom)
+        const go = (b: object) => fetch(c.url!.replace(/\/$/, '') + '/chat/completions', { method: 'POST', signal: gone.signal, headers: { 'content-type': 'application/json', ...auth(c.url!, k) }, body: JSON.stringify(b) })
+        let r = await go(body), why = r.ok ? '' : await r.text()
+        // Bazı adresler sayaç isteğini tanımaz; onsuz yeniden denenir.
+        if ([400, 422].includes(r.status) && why.includes('stream_options')) { const { stream_options: _, ...rest } = body; r = await go(rest); why = r.ok ? '' : await r.text() }
+        if (!r.ok) return fail(r.status, why.slice(0, 600)); await answer(r, res, custom)
       } catch (e) { if (!res.headersSent) fail(502, `Adrese ulaşılamadı: ${(e as Error).message}`); else res.end() }
     })())
   }))
@@ -64,15 +69,15 @@ export const bridge = (id: string) => (srv ??= new Promise<string>((ok, no) => {
 })).then((u) => `${u}/${id}`)
 export const closeBridge = () => { box?.close(); box?.closeAllConnections?.(); srv = undefined }
 /** Adresi dener: hangi biçimi konuşuyor, anahtar geçiyor mu? İçi boş istek gönderilir, model çalışmaz. */
-export const probe = async (url: string, key?: string): Promise<{ ok: boolean; chat: boolean; models: number; why?: string }> => {
-  const u = url.replace(/\/$/, ''), headers = { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, hit = (p: string, o: RequestInit = {}) => fetch(u + p, { headers, signal: AbortSignal.timeout(9000), ...o })
+export const probe = async (url: string, key?: string): Promise<{ ok: boolean; chat: boolean; models: number; names?: string[]; why?: string }> => {
+  const u = url.replace(/\/$/, ''), headers = { 'content-type': 'application/json', ...auth(u + '/', key) }, hit = (p: string, o: RequestInit = {}) => fetch(u + p, { headers, signal: AbortSignal.timeout(9000), ...o })
   try {
     const m = await hit('/models').catch((e) => e as Error); if (m instanceof Error) return { ok: false, chat: false, models: 0, why: 'Adrese ulaşılamadı. Program açık mı, adres doğru mu?' }
     if (m.status === 401 || m.status === 403) return { ok: false, chat: false, models: 0, why: 'Anahtar kabul edilmedi' }
-    const models = m.ok ? ((await m.json().catch(() => ({}))).data?.length ?? 0) : 0, there = (s: number) => s !== 404 && s !== 405 && s !== 501
+    const data = m.ok ? (await m.json().catch(() => ({}))).data : 0, names: string[] = Array.isArray(data) ? data.map((x: any) => String(x?.id ?? '')).filter(Boolean).slice(0, 600) : [], models = names.length, there = (s: number) => s !== 404 && s !== 405 && s !== 501
     const [r, c] = (await Promise.all(['/responses', '/chat/completions'].map((p) => hit(p, { method: 'POST', body: '{}' }).then((x) => { void x.body?.cancel(); return x.status }, () => 404)))) as number[]
     if ([r, c].includes(401)) return { ok: false, chat: false, models, why: 'Anahtar kabul edilmedi' }
     if (!there(r) && !there(c)) return { ok: false, chat: false, models, why: 'Bu adres sohbet isteği kabul etmiyor. Sonu genelde /v1 olur.' }
-    return { ok: true, chat: !there(r), models }
+    return { ok: true, chat: !there(r), models, names }
   } catch (e) { return { ok: false, chat: false, models: 0, why: (e as Error).message } }
 }

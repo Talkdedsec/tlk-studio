@@ -48,9 +48,9 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           node araclar/dene/tasinabilir.cjs (Get-Item dist/TLK-Studio-Portable-*.zip).FullName
           if ($LASTEXITCODE) { exit 1 }
-          node araclar/dene/dene.cjs 'C:\tlk\TLK Studio.exe' dene.png
+          node araclar/dene/dene.cjs 'C:\tlk\TLK Studio\TLK Studio.exe' dene.png
           if ($LASTEXITCODE) { exit 1 }
-          node araclar/dene/guncelle.cjs 'C:\tlk\TLK Studio.exe' (Get-Item dist/TLK-Studio-Setup-*.exe).FullName
+          node araclar/dene/guncelle.cjs 'C:\tlk\TLK Studio\TLK Studio.exe' (Get-Item dist/TLK-Studio-Setup-*.exe).FullName
       - name: Try the Mac disk image
         if: runner.os == 'macOS'
         run: |

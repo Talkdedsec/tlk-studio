@@ -13,7 +13,7 @@ const api = {
   term: { ...group('term', ['open', 'kill', 'start']), write: (i: string, d: string) => { if (bak === undefined) ipcRenderer.send('term.write', i, d) }, resize: (i: string, x: number, y: number) => { if (bak === undefined) ipcRenderer.send('term.resize', i, x, y) } },
   flow: group('flow', ['get', 'start', 'stop', 'pause', 'settle', 'allowed', 'clock']),
   accounts: group('accounts', ['add', 'use', 'remove', 'status', 'logout', 'folder']),
-  servers: group('servers', ['save', 'remove', 'found', 'adopt']),
+  servers: group('servers', ['save', 'remove']), bring: group('bring', ['scan', 'take', 'paste']),
   files: group('files', ['list', 'read', 'write', 'find', 'changes', 'diff', 'editor', 'match', 'pictures']),
   skills: group('skills', ['list', 'sources', 'read', 'save', 'remove', 'toggle', 'import', 'folder']),
   board: group('board', ['add', 'edit', 'move', 'remove', 'copies', 'start']), race: group('race', ['check', 'start', 'stop', 'pick']), github: group('github', ['issues', 'preview', 'send']),

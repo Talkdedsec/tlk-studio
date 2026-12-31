@@ -147,6 +147,9 @@ export const make = async (dir: string, kind: 'chat' | 'md' | 'canvas' | 'term' 
 /** Tek istek kutusu: kart mı, mod mu, proje mi olacağına yapay zekâ karar verir. */
 export const wish = (dir: string) => prompt('Ne yaptırmak istiyorsun?', '', 'Yaptır', (t) => { const x = t.trim(); if (x) void make(dir, 'chat', x.replace(/[\\/:*?"<>|#\s]+/g, ' ').trim().split(' ').slice(0, 5).join(' ').slice(0, 40).trim() || 'İstek').then((p) => { if (p) { openTab(p); void attempt(api.chat.send(p, x)) } }) }, true)
 
+/** Seçili yapay zekâya bilgisayardaki kurulumu inceletip geçiş planı çıkartır. */
+export const moveIn = async () => { const p = await make('', 'chat', 'TLK Studio’ya geçiş'); if (!p) return; set({ prefs: false }); openTab(p); void attempt(api.chat.send(p, 'TLK Studio’ya geçiyorum. Bilgisayarımdaki kurulumuma bak: neler hazır, neleri getirebiliriz, neler eksik? Sonra önerdiklerini onayımla getir.')) }
+
 // --- odak
 export const loadFocus = async (path: string) => { try { await readFocus(path); broken(path) } catch (e) { broken(path, e); throw e } }
 const readFocus = async (path: string) => { const d = JSON.parse(await api.vault.read(path)) as FocusDoc; set((s) => ({ focus: { ...s.focus, [path]: { ...d, view: d.view ?? 'tiles', items: Array.isArray(d.items) ? d.items : [] } } })) }

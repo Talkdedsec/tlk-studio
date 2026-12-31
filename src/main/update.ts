@@ -61,9 +61,8 @@ export const install = async () => {
   try {
     const { a } = ready, f = await bring(a); idle(); emit({ type: 'update', got: a.size, size: a.size })
     if (process.platform === 'win32') {
-      // Kullanıcının kendi klasöründeki kurulum sessiz yenilenir; herkes için kurulmuşsa Windows izin sorar, kurulum penceresi görünür.
-      const mine = app.getPath('exe').toLowerCase().startsWith(join(app.getPath('home'), 'AppData').toLowerCase()) || !!TRY
-      await away(f, ['--updated', ...(mine ? ['/S'] : []), '--force-run'])
+      // Kurulum yalnız bu kullanıcı içindir; sessiz yenilenir ve programı yeniden açar.
+      await away(f, ['--updated', '/S', '--force-run'])
     } else if (process.platform === 'darwin') {
       const to = bundle(), next = join(dirname(to), `.tlk-studio-yeni.app`), old = join(dirname(to), `.tlk-studio-eski.app`), at = join(dir(), 'dmg'); mkdirSync(at, { recursive: true })
       await run('/usr/bin/hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', at, f])

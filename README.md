@@ -35,6 +35,8 @@ A free workspace for people who work with more than one AI agent at a time. For 
 | **Focus** | A few chats tiled on one screen. Ask them all the same thing in one go |
 | **Chats** | Branching, going back, scheduled messages, images and files, several folders, separate Git worktrees |
 | **Make anything** | Ask a chat for a game, a tool or a change to the app itself: a panel, a button, a command, another look. It builds it and you use it right there. Mods can be shared as one file |
+| **Move from another app** | Bring skills, MCP servers and APIs from Claude Code, Claude Desktop, Codex, Cursor, VS Code and more. Have an AI check what's missing |
+| **Any model** | Add OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Mistral or any OpenAI-compatible address with your key. Ollama and LM Studio need none. Runs through the Codex app |
 | **Built-in browser** | An agent can open a page, read it and click. It asks before buying, sending or deleting |
 | **Agents that know the app** | A chat can add a card, tidy the canvas, start another chat or read a terminal, within the permission you gave it |
 | **Voice** | Talk instead of typing. Speech is recognised on your computer, and the audio never leaves it |

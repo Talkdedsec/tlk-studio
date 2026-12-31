@@ -47,7 +47,7 @@ const bare = (n: string) => n.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s
 
 // --- klasör bağlantıları (proje klasörü)
 const linksFile = () => join(inner(), 'links.json')
-const links = (): Record<string, string> => { try { return JSON.parse(readFileSync(linksFile(), 'utf8')) } catch { return {} } }
+export const links = (): Record<string, string> => { try { return JSON.parse(readFileSync(linksFile(), 'utf8')) } catch { return {} } }
 /** Yazarken kapanırsa eski hali kalsın diye önce yan dosyaya yazar. */
 const safe = put
 const saveLinks = (l: Record<string, string>) => safe(linksFile(), JSON.stringify(l, null, 2))

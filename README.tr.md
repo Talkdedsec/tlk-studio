@@ -35,6 +35,8 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 | **Odak** | Birkaç sohbet tek ekranda. Hepsine aynı anda aynı şeyi sor |
 | **Sohbetler** | Dallanma, geri dönme, zamanlanmış ileti, resim ve dosya, birden çok klasör, ayrı Git kopyası |
 | **İstediğini yaptır** | Sohbete bir oyun, araç ya da programın kendisinde bir değişiklik söyle: panel, düğme, komut, başka bir görünüm. Yapar, orada kullanırsın. Modlar tek dosya olarak paylaşılır |
+| **Başka programdan geçiş** | Claude Code, Claude Desktop, Codex, Cursor, VS Code ve başkalarındaki becerileri, MCP bağlantılarını ve API’leri getir. Neyin eksik olduğunu bir yapay zekâya incelet |
+| **İstediğin model** | Anahtarını yazıp OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Mistral ya da OpenAI uyumlu başka bir adres ekle. Ollama ve LM Studio anahtar istemez. Codex programı üzerinden çalışır |
 | **Yerleşik tarayıcı** | Yapay zekâ sayfayı açar, okur, tıklar. Satın almadan, göndermeden ve silmeden önce sorar |
 | **Programı tanıyan sohbetler** | Verdiğin yetki içinde kart ekler, tuvali düzenler, başka sohbet başlatır, terminali okur |
 | **Ses** | Yazmak yerine konuş. Ses bilgisayarında tanınır, dışarı çıkmaz |

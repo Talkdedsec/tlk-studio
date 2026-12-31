@@ -19,6 +19,7 @@ import * as flows from './flows'
 import * as terms from './terminals'
 import * as steps from './steps'
 import * as accounts from './accounts'
+import * as bring from './bring'
 import * as servers from './servers'
 import { KIT } from '@shared/kit'
 import { BUILT, swap } from '@shared/enhtml'
@@ -330,20 +331,26 @@ const wire = () => {
   handle('usage.limits', limits)
   handle('usage.load', () => usage.load(chats.working()))
   handle('customs.test', async (c: Omit<Custom, 'id'> & { id?: Provider }, key?: string) => {
-    if (c.kind === 'api') { if (!web(c.url ?? '')) throw new Error('http adresi gerekli'); return probe(c.url!.trim(), key || (c.id && servers.keyOf(c.id)) || undefined) }
+    if (c.kind === 'api') { if (!web(c.url ?? '')) throw new Error('http adresi gerekli'); return probe(c.url!.trim(), key || (c.id && servers.sameSite(getSettings().customs?.find((x) => x.id === c.id)?.url, c.url) && servers.keyOf(c.id)) || undefined) }
     return tryAcp(c.command?.trim() ?? '', c.args ?? [])
   })
-  handle('customs.save', told(async (c: Omit<Custom, 'id'> & { id?: Provider }, key?: string) => {
+  /** Model yazılmadıysa servisin sohbet edebilen ilk modeli; sohbetin model listesinden değiştirilir. */
+  const first = (l: string[] = []) => l.find((x) => !/embed|whisper|tts|dall|image|moderation|audio|realtime|transcri|rerank|ocr|video|veo|sora/i.test(x))
+  const putCustom = async (c: Omit<Custom, 'id'> & { id?: Provider }, key?: string) => {
     const name = String(c.name ?? '').trim().slice(0, 40), cid = c.id ?? (`ozel-${newId()}` as Provider), all = getSettings().customs ?? []
     if (!name) throw new Error('Bir ad ver'); if (c.kind === 'api' ? !web(c.url ?? '') : !c.command?.trim()) throw new Error(c.kind === 'api' ? 'http adresi gerekli' : 'Komut gerekli')
-    if (key) servers.setKey(cid, key)
+    if (key) servers.setKey(cid, key); else if (c.id && !servers.sameSite(all.find((x) => x.id === cid)?.url, c.url)) servers.setKey(cid, null)
     // Biçim denenerek bulunur; adres o an kapalıysa eldeki bilgi korunur.
     const tried = c.kind === 'api' ? await probe(c.url!.trim(), servers.keyOf(cid)) : undefined, was = all.find((x) => x.id === cid), chat = tried?.ok ? tried.chat : was?.url === c.url?.trim() ? was?.chat : undefined
-    setSettings({ customs: [...all.filter((x) => x.id !== cid), { id: cid, name, kind: c.kind === 'api' ? 'api' : 'acp', command: c.command?.trim(), args: c.args ?? [], url: c.url?.trim(), model: c.model?.trim() || undefined, key: !!servers.keyOf(cid), ...(chat ? { chat: true } : {}) }] }); chats.renew()
-  }))
+    setSettings({ customs: [...all.filter((x) => x.id !== cid), { id: cid, name, kind: c.kind === 'api' ? 'api' : 'acp', command: c.command?.trim(), args: c.args ?? [], url: c.url?.trim(), model: c.model?.trim() || was?.model || first(tried?.names), key: !!servers.keyOf(cid), ...(chat ? { chat: true } : {}) }] }); chats.renew()
+  }
+  handle('customs.save', told(putCustom))
   handle('customs.remove', told((c: Provider) => { servers.setKey(c, null); const s = getSettings(); setSettings({ customs: s.customs?.filter((x) => x.id !== c), provider: s.provider === c ? 'claude' : s.provider }); chats.renew() }))
-  handle('servers.found', servers.found)
-  handle('servers.adopt', told((n: string, f: string) => { servers.adopt(n, f); chats.renew() }))
+  const got = <T extends object>(r: T) => { chats.renew(); const settings = getSettings(); emit({ type: 'settings', settings }); return { ...r, settings } }
+  handle('bring.scan', bring.scan)
+  bring.setUp((a) => putCustom({ name: a.name, kind: 'api', url: a.url, model: a.model }, a.key), () => got({}))
+  handle('bring.take', async (p: { servers: string[]; apis: string[] }) => got(await bring.take(p)))
+  handle('bring.paste', (t: string) => got(bring.paste(String(t).slice(0, 2e5))))
   handle('card.get', vault.cardGet); handle('card.set', vault.cardSet); handle('card.emit', flows.emitFrom); handle('card.fresh', fresh.info); handle('card.allow', fresh.allow); handle('card.forbid', fresh.forbid); handle('card.refresh', fresh.refresh); fresh.watch()
   handle('card.ask', async (p: string, t: string) => { await vault.read(p); if (!p.endsWith('.html')) throw new Error('Yol .html ile bitmeli'); if (!(getSettings().cards ?? []).includes(p)) throw new Error('İzin verilmedi'); return chats.answer(p, baseOf(p), t) })
   handle('card.send', async (p: string, t: string) => { const h = await chats.helper(); void chats.send(h, `[${baseOf(p)} kartından] ${t}`); return h })

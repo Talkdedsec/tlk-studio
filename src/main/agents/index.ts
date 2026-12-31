@@ -1,3 +1,4 @@
+import { auth } from '../bridge'
 import type { Builtin, Custom, ModelInfo, Provider, ProviderInfo } from '@shared/types'
 import { type Agent, type AgentOpts, type Emit, custom, find, which } from './base'
 import { keyOf } from '../servers'
@@ -37,5 +38,5 @@ export const models = async (p: Provider): Promise<ModelInfo[]> => {
 /** Hazır adresin model listesi; liste vermeyen adreste yalnız yazılan model görünür. */
 const apiModels = async (c: Custom): Promise<ModelInfo[]> => {
   const own = c.model ? [{ id: c.model, name: c.model }] : []
-  try { const k = keyOf(c.id), r = await fetch(c.url!.replace(/\/$/, '') + '/models', { headers: k ? { authorization: `Bearer ${k}` } : {}, signal: AbortSignal.timeout(6000) }), d = (await r.json()).data as { id: string }[]; return [...own, ...d.filter((x) => x.id !== c.model).slice(0, 400).map((x) => ({ id: x.id, name: x.id }))] } catch { return own }
+  try { const k = keyOf(c.id), r = await fetch(c.url!.replace(/\/$/, '') + '/models', { headers: auth(c.url!, k), signal: AbortSignal.timeout(6000) }), d = (await r.json()).data as { id: string }[]; return [...own, ...d.filter((x) => x.id !== c.model).slice(0, 400).map((x) => ({ id: x.id, name: x.id }))] } catch { return own }
 }

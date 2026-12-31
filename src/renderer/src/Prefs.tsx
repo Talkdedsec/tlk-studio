@@ -3,7 +3,7 @@ import { dec, EN, pct } from '@shared/dil'
 import { Bot as Logo } from './Bot'
 import { VoiceRows } from './Voice'
 import { Fragment, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, Bot, ChartColumn, Check, FolderOpen, Gauge, Keyboard, MessageSquare, Palette, Plug, Plus, Puzzle, Smartphone, Wand2, X } from './icons'
+import { Bell, Bot, ChartColumn, Check, FolderOpen, FolderPlus, Gauge, Keyboard, MessageSquare, Palette, Plug, Plus, Puzzle, Smartphone, Wand2, X } from './icons'
 import { AUTO, INKS, byHour, sceneOf } from '@shared/wallnames'
 import { PIXWALLS, PixScene } from './Wall'
 import type { NewVersion, Permission, Provider, Settings } from '@shared/types'
@@ -13,6 +13,7 @@ import { ACTS, comboOf, keyOf, nice } from './keys'
 import { nameOf } from './names'
 import { Accounts, Customs, Remote, Servers } from './Extras'
 import { Mods } from './Mods'
+import { Bring } from './Bring'
 import { Skills } from './Skills'
 import { Usage } from './Usage'
 
@@ -121,12 +122,12 @@ const Version = () => {
 }
 const Allowed = () => { const [l, set] = useState<{ cwd: string; cmd: string }[]>([]); useEffect(() => { void api.flow.allowed().then(set, () => {}) }, []); return <Row t="Sorulmadan çalışan akış komutları" d={l.length ? l.map((x) => x.cmd).join(' · ') : 'Yok. Her komut önce sana sorulur.'}><button disabled={!l.length} onClick={() => void attempt(api.flow.allowed(true)).then((r) => r && set(r))}>İzinleri geri al</button></Row> }
 const PAGES: [string, string, string, () => ReactNode][] = [
-  ['ai', 'Yapay zekâlar', 'claude codex gemini copilot opencode ollama openrouter hesap giriş özel program', Ai], ['chats', 'Yeni sohbetler', 'model yetki izin talimat varsayılan', Chats], ['skills', 'Beceriler', 'skill komut hazır talimat', Skills], ['servers', 'Bağlantılar', 'mcp araç notion linear github veritabanı tarayıcı browser chrome brave web', Servers],
+  ['ai', 'Yapay zekâlar', 'claude codex gemini copilot opencode ollama openrouter openai deepseek mistral groq api anahtar model hesap giriş özel program', Ai], ['chats', 'Yeni sohbetler', 'model yetki izin talimat varsayılan', Chats], ['skills', 'Beceriler', 'skill komut hazır talimat', Skills], ['servers', 'Bağlantılar', 'mcp araç notion linear github veritabanı tarayıcı browser chrome brave web', Servers], ['bring', 'İçeri taşı', 'getir aktar import beceri skill mcp api anahtar claude desktop codex cursor vscode windsurf ollama', Bring],
   ['look', 'Görünüm', 'dil language ingilizce türkçe english tema renk koyu açık boyut ızgara arka plan duvar', Look], ['notify', 'Bildirim ve ses', 'bildirim ses çan haber sesle yazma dikte mikrofon konuşma', Notices], ['keys', 'Kısayollar', 'tuş klavye', Keys], ['plugins', 'Modlar', 'mod eklenti görünüm komut', Mods], ['remote', 'Telefon', 'telefon uzaktan karekod', Remote],
   ['usage', 'Kullanım', 'istatistik token hak limit', Usage], ['system', 'Başarım', 'bellek işlemci uyku tepsi açılış başlat uyanık sürüm güncelleme', System], ['data', 'Dosyalar', 'kasa dışa içe aktar yedek claude code yönet tur', Data]
 ]
 const GROUPS: Record<string, string> = { ai: 'Yapay zekâ', look: 'Program', remote: 'Bu bilgisayar' }
-const ICONS: Record<string, typeof X> = { ai: Bot, chats: MessageSquare, skills: Wand2, servers: Plug, look: Palette, notify: Bell, keys: Keyboard, plugins: Puzzle, remote: Smartphone, usage: ChartColumn, system: Gauge, data: FolderOpen }
+const ICONS: Record<string, typeof X> = { ai: Bot, chats: MessageSquare, skills: Wand2, servers: Plug, bring: FolderPlus, look: Palette, notify: Bell, keys: Keyboard, plugins: Puzzle, remote: Smartphone, usage: ChartColumn, system: Gauge, data: FolderOpen }
 export const Prefs = () => {
   const on = useS((s) => s.prefs), page = useS((s) => s.page), [q, setQ] = useState('')
   useEffect(() => { if (on) { setQ(''); void api.agents.providers().then((providers) => useS.setState({ providers })) } }, [on])

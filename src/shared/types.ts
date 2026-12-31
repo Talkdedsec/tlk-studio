@@ -3,6 +3,12 @@ import type { Cut } from './cut'
 export type Builtin = 'claude' | 'codex' | 'gemini' | 'copilot' | 'opencode'
 /** Kullanıcının eklediği yapay zekâlar `ozel-` ile başlar. */
 export type Provider = Builtin | `ozel-${string}`
+export interface Bring {
+  skills: { id: string; name: string; count: number; have: boolean }[]
+  servers: { id: string; name: string; from: string; line: string; /** Çalışması için gereken ama kurulu olmayan program. */ lack?: string; keys: string[]; /** Bulunamayan değerler; elle yazılmalı. */ need: string[]; off: boolean; /** Eski, artık desteklenmeyen bağlantı türü. */ old: boolean; have: boolean }[]
+  apis: { id: string; name: string; from: string; url: string; key: boolean; local: boolean; have: boolean }[]
+}
+export interface Brought { n: number; bad: { name: string; why: string }[]; settings: Settings }
 export interface Custom { id: Provider; name: string; kind: 'acp' | 'api'; command?: string; args?: string[]; url?: string; model?: string; key?: boolean; /** Adres yalnız chat/completions biçimini konuşuyor. */ chat?: boolean }
 /** auto: yalnız Claude'da; hangi işin sorulacağına kendi denetimi karar verir. Diğerlerinde edits gibi çalışır. */
 export type Permission = 'full' | 'auto' | 'edits' | 'ask' | 'read'
@@ -65,7 +71,7 @@ export interface Limit { name: string; used: number; resets?: number; mins?: num
 export interface FileRow { name: string; path: string; dir: boolean }
 export interface Later { id: string; text: string; at: number; /** Dosya program dışında değiştiği için onay bekliyor. */ held?: boolean; every?: 'hour' | 'five' | 'day' | 'week'; skills?: string[]; /** Yarıda kalan hangi cevabı sürdürecek. */ of?: string }
 export interface Account { id: string; provider: Provider; name: string }
-export interface Server { id: string; name: string; command?: string; args: string[]; url?: string; on: boolean; keys: string[]; scope?: 'all' | 'yardimci' | string[] }
+export interface Server { /** Başka programdan gelirken bulunamayan değerlerin adları. */ need?: string[]; id: string; name: string; command?: string; args: string[]; url?: string; on: boolean; keys: string[]; scope?: 'all' | 'yardimci' | string[] }
 export interface Plugin {
   /** Her kurulumda değişir; eski çerçeveler yeni izinleri devralmasın. */
   rev?: string; id: string; name: string; version: string; description: string; pages: ModPage[]; permissions: string[]; /** İnternet izniyle açabileceği siteler. */ sites: string[]; /** Kullanıcının henüz onaylamadığı izinler; varken mod çalışmaz. */ pending?: string[]; skin?: { dark: Record<string, string>; light: Record<string, string> }; /** Programın görünümüne eklenen biçim. */ css?: string; /** Arka planda çalışan betiği var mı? */ script?: boolean; commands: ModCommand[]; /** Üst çubuktaki düğmenin yazısı. */ button?: string; /** Önceki hâli saklı mı? */ old?: boolean }
@@ -255,7 +261,7 @@ export interface Api {
   race: { check(path: string): Promise<{ ok: boolean; why?: string; dirty: number }>; start(path: string, text: string, who: Provider[]): Promise<void>; stop(path: string): Promise<void>; pick(path: string, chat?: string): Promise<{ files: number; left: string[] }> }
   github: { issues(path: string): Promise<{ repo: string; list: Issue[] }>; preview(chat: string): Promise<Outgoing>; send(chat: string, title: string, body: string, mark: string): Promise<{ url: string }> }
   usage: { get(): Promise<Usage>; day(d?: string): Promise<DaySum>; limits(): Promise<Limit[]>; load(): Promise<{ total: number; free: number; own: number; cpu: number; agents: string[] }>; /** Ajanların tuttuğu bellek; 'codex:' ortak süreçtir. */ memory(): Promise<{ path: string; bytes: number }[]>; rest(path: string): Promise<void> }
-  customs: { save(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<Settings>; remove(id: Provider): Promise<Settings>; /** Bağlantıyı dener. */ test(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<{ ok: boolean; chat?: boolean; models?: number; why?: string }> }
+  customs: { save(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<Settings>; remove(id: Provider): Promise<Settings>; /** Bağlantıyı dener. */ test(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<{ ok: boolean; chat?: boolean; models?: number; names?: string[]; why?: string }> }
   card: { get(path: string): Promise<unknown>; set(path: string, data: unknown): Promise<void>; send(path: string, text: string): Promise<string>; /** Yapay zekâya sorar, cevabını verir. */ ask(path: string, text: string): Promise<string>; emit(path: string, text: string): Promise<boolean>; fresh(path: string): Promise<FreshInfo | null>; allow(path: string, hash: string, every: number): Promise<void>; forbid(path: string): Promise<void>; refresh(path: string): Promise<void> }
   workspace: { export(): Promise<string | null>; import(): Promise<string | null> }
   /** Pencerenin verilen parçasını resim olarak kaydettirir. */
@@ -266,7 +272,9 @@ export interface Api {
   external(on: boolean): Promise<{ command: string } | null>
   agents: { providers(): Promise<ProviderInfo[]>; models(p: Provider): Promise<ModelInfo[]> }
   accounts: { add(p: Provider, name: string): Promise<string>; use(p: Provider, id?: string): Promise<Settings>; remove(id: string): Promise<Settings>; /** Programın kendi bildirdiği giriş durumu; bildirmiyorsa null. */ status(p: Provider, id?: string): Promise<{ in: boolean; plan?: string } | null>; logout(p: Provider, id?: string): Promise<void>; /** Klasöre özel hesap; undefined seçimi kaldırır. */ folder(dir: string, p: Provider, id?: string): Promise<Settings> }
-  servers: { save(s: Omit<Server, 'id' | 'keys'> & { id?: string }, values: Record<string, string>): Promise<Settings>; remove(id: string): Promise<Settings>; found(): Promise<{ name: string; from: string }[]>; adopt(name: string, from: string): Promise<Settings> }
+  servers: { save(s: Omit<Server, 'id' | 'keys'> & { id?: string }, values: Record<string, string>): Promise<Settings>; remove(id: string): Promise<Settings> }
+  /** Diğer programlardaki beceri, bağlantı ve API'leri getirme. */
+  bring: { scan(): Promise<Bring>; take(p: { servers: string[]; apis: string[] }): Promise<Brought>; paste(text: string): Promise<Brought & { need: string[] }> }
   plugins: { list(): Promise<Plugin[]>; /** Donan ekran yenilendiyse bir kez doğru döner. */ stuck(): Promise<boolean>; install(): Promise<Plugin | null>; toggle(id: string, on: boolean): Promise<Settings>; remove(id: string): Promise<Settings>; sample(): Promise<string>; /** Programla gelen hazır eklentiler. */ ready(): Promise<Plugin[]>; add(id: string): Promise<Plugin>; /** Modu tek dosya olarak kaydeder. */ share(id: string): Promise<string | null>; /** Dosyadan mod kurar. */ open(): Promise<Plugin | null>; back(id: string): Promise<Plugin>; get(id: string): Promise<unknown>; set(id: string, data: unknown): Promise<void>; ask(id: string, text: string): Promise<string>; fetch(id: string, url: string, o?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<{ status: number; text: string }>; /** Komutu kullanıcıya sorup kasada çalıştırır. */ run(id: string, cmd: string): Promise<{ code: number | null; text: string }> }
   remote: { get(): Promise<RemoteState>; toggle(on: boolean): Promise<RemoteState>; renew(): Promise<RemoteState>; unpair(id: string): Promise<RemoteState> }
   openWindow(path: string): Promise<void>

@@ -6,12 +6,17 @@ import type { Skill } from '@shared/types'
 import { getSettings } from './settings'
 // Beceri: bir iletiyle birlikte giden hazır talimat. Başka programların klasörleri açılana kadar okunmaz, hiç değiştirilmez.
 const mine = () => { const d = join(app.getPath('userData'), 'beceriler'); mkdirSync(d, { recursive: true }); return d }
-const KNOWN: [string, string][] = [['Claude Code', '.claude/skills'], ['Ortak beceriler', '.agents/skills'], ['Codex', '.codex/skills'], ['OpenCode', '.config/opencode/skills'], ['Copilot', '.copilot/skills'], ['Gemini', '.gemini/skills']]
+/** Beceri klasörleri ile tek dosyalık hazır komut klasörleri (md: her .md dosyası bir beceri). */
+const KNOWN: [string, string][] = [['Claude Code', '.claude/skills'], ['Claude Code komutları', '.claude/commands'], ['Claude Code eklentileri', '.claude/plugins'], ['Codex komutları', '.codex/prompts'], ['Ortak beceriler', '.agents/skills'], ['Codex', '.codex/skills'], ['OpenCode', '.config/opencode/skills'], ['Copilot', '.copilot/skills'], ['Gemini', '.gemini/skills']]
 const slug = (n: string) => n.trim().toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50)
+const FLAT = ['.claude/commands', '.codex/prompts'], flat = (dir: string) => dir === mine() || FLAT.some((x) => dir === join(homedir(), x))
+/** Claude Code eklentileri becerilerini kendi klasörlerinde taşır; yerlerini kayıt dosyası söyler. */
+const addons = (): string[] => { try { return [...new Set(Object.values(JSON.parse(readFileSync(join(homedir(), '.claude', 'plugins', 'installed_plugins.json'), 'utf8')).plugins as Record<string, { installPath?: string }[]>).flatMap((l) => l.map((x) => x.installPath && join(x.installPath, 'skills'))).filter((x): x is string => !!x))] } catch { return [] } }
 const scan = (dir: string): { file: string; name: string; description: string }[] => {
+  if (dir === join(homedir(), '.claude/plugins')) return addons().flatMap((d) => scan(d))
   try {
     return readdirSync(dir).slice(0, 500).flatMap((n) => {
-      const f = join(dir, n), file = n.endsWith('.md') && dir === mine() ? f : join(f, 'SKILL.md')
+      const f = join(dir, n), file = n.endsWith('.md') && flat(dir) ? f : join(f, 'SKILL.md')
       if (!existsSync(file) || statSync(file).size > 400e3) return []
       const t = readFileSync(file, 'utf8'), h = /^---\r?\n([\s\S]*?)\r?\n---/.exec(t)?.[1] ?? '', v = (k: string) => new RegExp(`^${k}:\\s*(.*)$`, 'm').exec(h)?.[1].trim().replace(/^["']|["']$/g, '') ?? ''
       return [{ file, name: slug(v('name') || basename(n, '.md')), description: v('description').slice(0, 200) }]
