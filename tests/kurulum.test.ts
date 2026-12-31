@@ -14,9 +14,11 @@ test('Windows yolu kayıt çıktısından okunur', () => {
   const out = '\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_EXPAND_SZ    %LocalAppData%\\WinGet\\Links;"C:\\A B";%YOK%\\x;\r\n\r\n'
   expect(pathsOf(out, { LOCALAPPDATA: 'C:\\L' })).toEqual(['C:\\L\\WinGet\\Links', 'C:\\A B', '%YOK%\\x']); expect(pathsOf('ERROR')).toEqual([])
 })
-test('kurulum satırı PowerShell’de geçerli, yalnız hazır listeden', async () => {
+test('kurulum satırı kabukta geçerli, yalnız hazır listeden', async () => {
   const { setup } = await import('../src/main/agents'), { execFileSync } = await import('child_process')
   expect(() => setup('constructor', 'x')).toThrow(); expect(() => setup('ozel-1', 'x')).toThrow()
-  expect(setup('opencode', 'opencode auth login').run).toContain('npm.cmd install -g opencode-ai'); expect(setup('opencode', 'opencode auth login').run).toMatch(/opencode\.cmd auth login$/)
-  if (process.platform === 'win32') for (const p of ['claude', 'opencode']) expect(execFileSync('powershell.exe', ['-NoProfile', '-Command', `$e=$null; [void][Management.Automation.Language.Parser]::ParseInput($env:SATIR,[ref]$null,[ref]$e); $e.Count`], { encoding: 'utf8', env: { ...process.env, SATIR: setup(p, p + ' login').run } }).trim()).toBe('0')
-})
+  const win = process.platform === 'win32', all = ['claude', 'codex', 'gemini', 'copilot', 'opencode'] as const, run = setup('opencode', 'opencode auth login').run
+  expect(run).toContain(win ? 'npm.cmd install -g opencode-ai' : 'https://opencode.ai/install | bash'); expect(run).toMatch(win ? /opencode\.cmd auth login$/ : /opencode auth login$/)
+  if (!win) for (const p of all) execFileSync('/bin/bash', ['-n', '-c', setup(p, p + ' login').run])
+  else for (const p of ['claude', 'opencode']) expect(execFileSync('powershell.exe', ['-NoProfile', '-Command', `$e=$null; [void][Management.Automation.Language.Parser]::ParseInput($env:SATIR,[ref]$null,[ref]$e); $e.Count`], { encoding: 'utf8', env: { ...process.env, SATIR: setup(p, p + ' login').run } }).trim()).toBe('0')
+}, 60000)

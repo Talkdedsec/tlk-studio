@@ -8,7 +8,7 @@ import { emptyCanvas, extOf, id, mergeText, parseCanvas, fold } from '@shared/ca
 import { getSettings } from './settings'
 import { isRemote } from './place'
 import { emit } from './bus'
-import { put } from './disk'
+import { low, put } from './disk'
 import * as granted from './granted'
 
 const KEEP = 3 * 864e5
@@ -146,7 +146,7 @@ const relink = async (from: string, to: string | null) => {
   saveLinks(n); return hit
 }
 /** Kartların kaydettiği veri kart dosyasından ayrı durur; kart taşınınca onunla gider. */
-const dataFile = (p: string) => { abs(p); return join(inner(), 'kart', createHash('sha1').update(p.toLowerCase()).digest('hex').slice(0, 20) + '.json') }
+const dataFile = (p: string) => { abs(p); return join(inner(), 'kart', createHash('sha1').update(low(p)).digest('hex').slice(0, 20) + '.json') }
 export const cardGet = (p: string) => { try { return JSON.parse(readFileSync(dataFile(p), 'utf8')) } catch { return null } }
 export const cardSet = (p: string, v: unknown) => { const t = JSON.stringify(v ?? null); if (t.length > 4e6) throw new Error('Kart verisi çok büyük'); const f = dataFile(p); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f + '.tmp', t); renameSync(f + '.tmp', f) }
 const cardsIn = async (p: string): Promise<string[]> => (p.endsWith('.html') ? [p] : !(await fs.stat(abs(p))).isDirectory() ? [] : (await Promise.all((await tree(p)).map((e) => cardsIn(e.path)))).flat())
@@ -163,7 +163,7 @@ const relocate = async (from: string, to: string) => {
 export const rename = async (p: string, name: string) => {
   const ext = (await fs.stat(abs(p))).isDirectory() ? '' : extname(p), dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : ''
   if (basename(p, ext) === clean(name)) return p
-  const same = `${dir ? dir + '/' : ''}${clean(name)}${ext}`; if (same.toLowerCase() === p.toLowerCase()) return relocate(p, same) // yalnız harf büyüklüğü
+  const same = `${dir ? dir + '/' : ''}${clean(name)}${ext}`; if (same.toLowerCase() === p.toLowerCase() && (low('A') === 'a' || !existsSync(abs(same)))) return relocate(p, same) // yalnız harf büyüklüğü
   return relocate(p, free(dir, name, ext))
 }
 export const move = async (p: string, dir: string) => {

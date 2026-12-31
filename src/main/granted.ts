@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 import type { ChatDoc, Later } from '@shared/types'
 import { getSettings } from './settings'
-import { put } from './disk'
+import { low, put } from './disk'
 // Geniş yetki, zamanlı ileti ve zamanlı akış yalnız programın içinden verilir. Kaydı kasada değil program verisinde durur:
 // kasadaki dosyayı değiştiren bir ajan ya da dışarıdan gelen bir dosya kendine izin açamaz.
 interface One { p?: string; l?: string[] }
@@ -14,7 +14,7 @@ let all: Record<string, Book> | null = null
 const load = () => { if (!all) try { all = JSON.parse(readFileSync(file(), 'utf8')) as Record<string, Book> } catch { all = {} } return all }
 const book = (): Book => { const a = load(), k = getSettings().vault; return (a[k] ??= { chats: {}, flows: {} }) }
 const keep = () => put(file(), JSON.stringify(load()))
-const key = (p: string) => p.replace(/\\/g, '/').toLowerCase()
+const key = (p: string) => low(p.replace(/\\/g, '/'))
 const sum = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 24)
 const wide = (d: ChatDoc) => d.permission === 'full' || d.permission === 'auto'
 const stamp = (d: ChatDoc) => sum([d.permission, d.cwd ?? '', d.dirs ?? [], d.instructions ?? '', d.role ?? ''])

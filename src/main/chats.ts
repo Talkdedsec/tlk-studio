@@ -19,7 +19,7 @@ import { emit } from './bus'
 import * as vault from './vault'
 import * as undo from './undo'
 import * as granted from './granted'
-import { put } from './disk'
+import { low, put } from './disk'
 import { accountFor, current } from './accounts'
 import { place } from './place'
 
@@ -200,18 +200,18 @@ const turn = async (l: Live, text: string, by?: string, skills?: string[]) => {
   if ((d.acct ?? '') !== acct) { if (d.sessions[d.provider]) { delete d.sessions[d.provider]; d.carry = true } d.acct = acct || undefined; drop(l) }
   if (l.stale) drop(l); l.stale = false
   // Eğik çizgiyle başlayan ajan komutunun önüne tanıtım konursa komut çalışmaz; sonraki iletiye kalır.
-  const old = d.at && d.at.toLowerCase() !== where(l.s.path, d).toLowerCase(); if (old && Object.keys(d.sessions).length) { d.sessions = {}; d.carry = d.messages.length > 0 }
+  const old = d.at && low(d.at) !== low(where(l.s.path, d)); if (old && Object.keys(d.sessions).length) { d.sessions = {}; d.carry = d.messages.length > 0 }
   const bare = /^\s*\//.test(text), pre = preface(l, bare)
   const me: Message = { id: id(), role: 'user', ts: Date.now(), parts: [{ t: 'text', text }], ...(skills?.length ? { skills } : {}) }
   const bot: Message = { id: id(), role: 'assistant', ts: Date.now(), parts: [], provider: d.provider }
   d.messages.push(me, bot); l.cur = bot; l.dirty.clear(); l.told = by; l.stopped = l.sent = false; l.heard = Date.now(); clearTimeout(l.sleep)
   push(l, { messages: [me, bot] }); status(l, 'working')
   // Klasör başka projeye bağlandıysa ya da sohbet taşındıysa eski klasörde açılmış ajan ve oturum bırakılır.
-  const cwd = where(l.s.path, d); if (d.at && d.at.toLowerCase() !== cwd.toLowerCase()) drop(l)
+  const cwd = where(l.s.path, d); if (d.at && low(d.at) !== low(cwd)) drop(l)
   l.s.cwd = d.at = cwd
   // Aynı klasörde aynı anda çalışan sohbetlerin değişiklikleri birbirinden ayrılamaz; ikisi de bunu bilir.
   l.mates = new Set()
-  for (const o of live.values()) if (o !== l && o.cur && o.s.cwd.toLowerCase() === l.s.cwd.toLowerCase()) { l.mates.add(baseOf(o.s.path)); o.mates?.add(baseOf(l.s.path)) }
+  for (const o of live.values()) if (o !== l && o.cur && low(o.s.cwd) === low(l.s.cwd)) { l.mates.add(baseOf(o.s.path)); o.mates?.add(baseOf(l.s.path)) }
   try {
     pre.push(...(skills ?? []).map(attach))
     await room(l); if (l.cur !== bot) return

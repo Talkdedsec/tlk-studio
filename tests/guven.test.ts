@@ -6,7 +6,7 @@ import { join } from 'path'
 import { gzipSync } from 'zlib'
 import type { ChatDoc } from '../src/shared/types'
 const dir = mkdtempSync(join(tmpdir(), 'guven-')), base = mkdtempSync(join(tmpdir(), 'guven-veri-'))
-vi.mock('electron', () => ({ shell: {}, app: { getPath: () => base, getAppMetrics: () => [] }, BrowserWindow: { getAllWindows: () => [] }, net: {}, safeStorage: { isEncryptionAvailable: () => true, encryptString: (s: string) => Buffer.from('x' + s), decryptString: (b: Buffer) => { if (b[0] !== 120) throw new Error('bozuk'); return b.toString().slice(1) } } }))
+vi.mock('electron', () => ({ shell: {}, app: { getPath: () => base, getAppMetrics: () => [] }, BrowserWindow: { getAllWindows: () => [] }, net: {}, safeStorage: { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => 'gnome_libsecret', encryptString: (s: string) => Buffer.from('x' + s), decryptString: (b: Buffer) => { if (b[0] !== 120) throw new Error('bozuk'); return b.toString().slice(1) } } }))
 process.env.ATOLYE_VAULT = dir
 const v = await import('../src/main/vault'), g = await import('../src/main/granted'), c = await import('../src/main/chats'), w = await import('../src/main/workspace'), f = await import('../src/main/files'), b = await import('../src/main/agents/base'), { put } = await import('../src/main/disk'), { safeEnv } = await import('../src/main/git'), s = await import('../src/main/servers')
 v.openVault(); beforeEach(() => g.begin())

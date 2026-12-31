@@ -130,4 +130,4 @@ const git = async (p: Place, script: string) => {
 }
 export const status = (p: Place) => git(p, 'git -c core.quotepath=false status --porcelain --no-renames -z -uall -- .')
 export const diff = (p: Place, f: string) => { const q = quote(f); return git(p, `t=$(git rev-parse --show-toplevel) || exit 0; cd "$t" || exit 0
-if git ls-files --error-unmatch -- ${q} >/dev/null; then git -c core.quotepath=false diff --no-ext-diff --no-textconv HEAD -- ${q}; elif [ -f ${quote('./' + f)} ] && [ ! -L ${quote('./' + f)} ]; then head -c 2000000 ${quote('./' + f)} | sed 's/^/+/'; fi`) }
+if git ls-files --error-unmatch -- ${q} >/dev/null; then git -c core.quotepath=false diff --no-ext-diff --no-textconv HEAD -- ${q}; elif [ -f ${quote('./' + f)} ] && [ ! -L ${quote('./' + f)} ]; then head -c 2000000 ${quote('./' + f)} | LC_ALL=C sed 's/^/+/'; fi`) }

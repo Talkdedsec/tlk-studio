@@ -27,6 +27,7 @@ import { look } from './look'
 import * as skills from './skills'
 import * as terms from './terminals'
 import * as usage from './usage'
+import { low } from './disk'
 import * as vault from './vault'
 // Yardımcının TLK Studio'yu yönettiği araçlar (MCP). Yalnız bu bilgisayardan, anahtarla ve sohbetin yetkisi kadar çalışır.
 const RANK: Record<Permission, number> = { read: 0, ask: 1, edits: 2, auto: 2.5, full: 3 }
@@ -62,7 +63,7 @@ const crew = (c: CanvasDoc, g: CanvasNode) => members(c, g).flatMap((n) => (n.fi
 const agreed = new WeakMap<Args, Set<string>>()
 const there = (p: unknown) => { const s = String(p ?? ''); if (!s || !existsSync(vault.abs(s))) throw new Error(`Böyle bir dosya ya da klasör yok: ${s || '(boş)'}`); return s }
 /** Klasör, sohbetin şu an çalıştığından başka bir projeye bağlıysa o projenin yolu. */
-const elsewhere = async (dir: string, w: Who) => { const to = vault.workdir(dir ? dir + '/x' : 'x'); return w.all || !w.path || to === getSettings().vault || to.toLowerCase() === (await chats.open(w.path)).cwd.toLowerCase() ? '' : to }
+const elsewhere = async (dir: string, w: Who) => { const to = vault.workdir(dir ? dir + '/x' : 'x'); return w.all || !w.path || to === getSettings().vault || low(to) === low((await chats.open(w.path)).cwd) ? '' : to }
 const wider = async (path: string, w: Who) => { const p = await chats.permissionOf(path); return RANK[p] > RANK[w.perm] ? `${baseOf(path)} sohbeti bu sohbetten daha geniş yetkiyle çalışıyor` : false }
 
 /** Sohbetin durduğu tuvaller; ekranda açık olan başta. */

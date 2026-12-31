@@ -7,9 +7,9 @@ import { dirname, join, parse, resolve } from 'path'
 import type { TurnUndo } from '@shared/types'
 import { root } from './vault'
 import { isRemote } from './place'
-import { put } from './disk'
+import { low, put } from './disk'
 
-const store = (cwd: string) => join(app.getPath('userData'), 'checkpoints', createHash('sha1').update(cwd.toLowerCase()).digest('hex').slice(0, 16))
+const store = (cwd: string) => join(app.getPath('userData'), 'checkpoints', createHash('sha1').update(low(cwd)).digest('hex').slice(0, 16))
 const git = (cwd: string, args: string[], ms = 20000, buf = false) =>
   new Promise<string>((ok, no) =>
     execFile('git', ['--git-dir', store(cwd), '--work-tree', cwd, '-c', 'core.autocrlf=false', '-c', 'core.longpaths=true', '-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', ...args],

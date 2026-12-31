@@ -18,7 +18,7 @@ export const list = (clear?: boolean) => { if (clear) rmSync(file(), { force: tr
 const MAX = 12000, LIMIT = 10 * 60e3
 const end = (c: ChildProcess) => { if (!c.pid) return; if (process.platform === 'win32') spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true }); else try { process.kill(-c.pid, 'SIGKILL') } catch { c.kill('SIGKILL') } }
 /** Sunucuda çalışan komut: önceki adımın metni ilk satırda gelir; bağlantı kapanınca (durdur, süre dolması) komut da kapanır. */
-const FAR = (cmd: string) => `f=$(mktemp); IFS= read -r l; printf %s "$l" | base64 -d > "$f"; exec 3<&0; export ATOLYE_GELEN="$f" NO_COLOR=1; sh -c ${quote(cmd)} </dev/null 3<&- & k=$!; ( exec >/dev/null 2>&1; cat <&3; pkill -TERM -P $k; kill -TERM $k ) & w=$!; exec 3<&-; wait $k; c=$?; kill $w 2>/dev/null; rm -f "$f"; exit $c`
+const FAR = (cmd: string) => `f=$(mktemp); IFS= read -r l; printf %s "$l" | base64 -d > "$f"; exec 3<&0; export ATOLYE_GELEN="$f" NO_COLOR=1; sh -c ${quote(cmd)} </dev/null 3<&- & k=$!; ( exec >/dev/null 2>&1; cat <&3; pkill -TERM -P $k; kill -TERM $k ) & w=$!; exec 3<&-; wait $k; c=$?; { kill $w; wait $w; } 2>/dev/null; rm -f "$f"; exit $c`
 export interface Run { done: Promise<{ code: number | null; out: string; late: boolean }>; stop: () => void }
 /** Sabit komutu çalıştırır. Önceki adımın metni komuta karışmaz; ATOLYE_GELEN değişkenindeki dosyada durur. */
 export const run = (cwd: string, cmd: string, text: string, limit = LIMIT): Run => {

@@ -14,6 +14,8 @@ vi.mock('../src/main/settings', () => ({ getSettings: () => conf, setSettings: (
 vi.mock('../src/main/agents', () => ({ known: () => true, providers: () => [{ id: 'claude', found: true }], models: async () => [], maker: () => (o: any, e: any) => { ends.set(o.path, e); return { send: async (t: string) => { sent.push([o.path, t]) }, stop() {}, decide() {}, dispose() {} } } }))
 const ctl = await import('../src/main/control'), srv = await import('../src/main/servers'), v = await import('../src/main/vault'), c = await import('../src/main/chats'), f = await import('../src/main/files'), ws = await import('../src/main/workspace'), fl = await import('../src/main/flows'), us = await import('../src/main/usage')
 afterAll(() => { ctl.close(); try { rmSync(base, { recursive: true, force: true }) } catch { /* Windows kilidi */ } })
+/** Linux'ta büyük ve küçük harf ayrı dosyadır. */
+const CASE = process.platform === 'linux'
 const beat = (n = 40) => new Promise((r) => setTimeout(r, n))
 const finish = async (p: string, text: string) => { ends.get(p)!({ t: 'text', text }); ends.get(p)!({ t: 'done' }); await beat() }
 const chat = (n: string, o = {}) => v.create('', n, '.chat', JSON.stringify(c.newDoc(o)))
@@ -294,7 +296,7 @@ test('kullanıcının kartına, akışına ve bağlı klasörüne dokunmadan ön
   expect(await g('akis_ayarla', { ad: 'Akışım', amac: 'yeni amaç' })).toContain('yeni amaç'); expect(await g('kart_bicim', { yol: other, x: 5 })).toContain('Kullanıcının'); expect(await g('kart_bicim', { yol: 'b', x: 5 })).toContain('Kullanıcının')
   expect(await g('tuvale_koy', { yol: other, x: 5, y: 5 })).toContain('Kullanıcının'); expect(await g('bagla', { kimden: me, kime: other })).toContain('akışa eklenecek'); expect(await g('kart_bicim', { yol: me, x: 5 })).toBe(false)
   await v.mkdir('', 'Bağlı'); v.setLink('Bağlı', repo); expect(await ctl.gateOf('sohbet_ac', { ad: 'z', klasor: 'Bağlı' }, w)).toContain(repo); expect(await ctl.gateOf('sohbet_ac', { ad: 'z' }, w)).toBe(false); v.setLink('Bağlı', null)
-  expect(ctl.tidyArgs('sohbet_gonder', { yol: './kullanıcının.chat' }).yol).toBe(other); expect(ctl.tidyArgs('kart_bicim', { yol: 'b' }).yol).toBe('b')
+  expect(ctl.tidyArgs('sohbet_gonder', { yol: CASE ? './Kullanıcının.chat' : './kullanıcının.chat' }).yol).toBe(other); expect(ctl.tidyArgs('kart_bicim', { yol: 'b' }).yol).toBe('b')
   expect(ctl.plainError(Object.assign(new Error(`ENOENT: ${dir}`), { code: 'ENOENT' }))).not.toContain(dir)
 })
 test('aynı anda değişen tuval ve çizim birleşir', async () => {
@@ -304,9 +306,9 @@ test('aynı anda değişen tuval ve çizim birleşir', async () => {
   const s = v.create('', 'Yarış', '.sketch', JSON.stringify({ shapes: [{ id: '1' }, { id: '2' }] })); expect(JSON.parse(await v.merge(s, JSON.stringify({ shapes: [{ id: '1' }, { id: '3' }] }), JSON.stringify({ shapes: [{ id: '1' }] }))).shapes.map((x: any) => x.id)).toEqual(['1', '3', '2'])
 })
 test('sıradaki ileti kapanınca kaybolmaz, farklı yazılan yol aynı sohbettir, ad büyütülür', async () => {
-  const p = chat('Sırada'); await c.send(p, 'bir'); await beat(); await c.send('./sırada.chat', 'iki'); await beat(800); expect(JSON.parse(readFileSync(join(dir, p), 'utf8')).queue[0].text).toBe('iki')
+  const p = chat('Sırada'); await c.send(p, 'bir'); await beat(); await c.send(CASE ? './Sırada.chat' : './sırada.chat', 'iki'); await beat(800); expect(JSON.parse(readFileSync(join(dir, p), 'utf8')).queue[0].text).toBe('iki')
   await finish(p, 'tamam'); await beat(80); expect(sent.at(-1)).toEqual([p, expect.stringContaining('iki')]); await finish(p, 'tamam')
-  const m = v.create('', 'küçük', '.md', 'x'); expect(await v.rename(m, 'Küçük')).toBe('Küçük.md'); expect(v.clean('CON')).not.toBe('CON'); expect(v.clean('Konu')).toBe('Konu')
+  const m = v.create('', 'küçük', '.md', 'x'); expect(await v.rename(m, 'Küçük')).toBe('Küçük.md'); if (CASE) { const k = v.create('', 'küçük', '.md', 'öteki'); expect(await v.rename(k, 'Küçük')).toBe('Küçük 2.md'); expect(readFileSync(join(dir, 'Küçük.md'), 'utf8')).toBe('x') } expect(v.clean('CON')).not.toBe('CON'); expect(v.clean('Konu')).toBe('Konu')
 })
 test('düşünme metni ayrı adımdır, cevaba karışmaz', async () => {
   const p = chat('Düşünen'); await c.send(p, 'selam'); await beat(); const e = ends.get(p)!
