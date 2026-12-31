@@ -448,7 +448,7 @@ if (only) {
       if (r === 1) { const t = dialog.showOpenDialogSync({ title: 'Kasa klasörünü seç', properties: ['openDirectory', 'createDirectory'] })?.[0]; if (t) setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {}, cards: [] }) }
     }
     if (granted.first()) await adopt()
-    files(); wire(); waits(); notices(); createWindow(); remote.boot(); apply(getSettings()); await control.boot()
+    files(); wire(); waits(); notices(); createWindow(); remote.boot(); apply(getSettings()); control.setApplied((p) => apply(p)); await control.boot()
     await chats.list(); if (!usage.seeded()) usage.seed(await chats.docs()); setInterval(chats.trim, 30000); setInterval(() => usage.sample(), 1000); setInterval(() => browse.tidy(chats.working()), 60000); chats.tick(); setInterval(() => chats.tick(), 5000); flows.restore(); board.boot(); update.tidy(); void dot(); void flows.tick(); setInterval(() => void flows.tick().catch((e) => console.error('akış zamanı', e)), 20000)
   }).catch((e) => { dialog.showErrorBox('TLK Studio açılamadı', String(e?.message ?? e)); app.exit(1) })
   app.on('activate', () => { if (win) show() })

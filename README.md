@@ -28,7 +28,7 @@ A free workspace for people who work with more than one AI agent at a time. For 
 | Part | What it does |
 |---|---|
 | **Canvas** | Chats, notes, web pages, terminals, sketches, images and live folders as cards. Groups, arrows, ready-made layouts |
-| **Flows** | Arrows pass a reply on. Reviewer steps, a manager that hands out work, schedules, and limits on rounds, time and tokens |
+| **Flows** | Arrows pass a reply on. Reviewer steps, a separate path for when something fails, a manager that hands out work, schedules, and limits on rounds, time and tokens |
 | **Task board** | Write jobs as cards and drop them on an agent. Open GitHub issues can become tasks, and finished work goes back as a pull request after you have seen it |
 | **Race** | The same job for two to four agents in separate copies. Compare file by file and keep one |
 | **Day summary** | What each agent did today, what it used and what is unfinished |

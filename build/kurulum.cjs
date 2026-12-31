@@ -1,6 +1,6 @@
 // Kendi kurulum ekranımızı derler ve electron-builder'ın kurulum dosyasını içine koyar. Derleyici Windows ile gelir.
 const { execFileSync } = require('child_process'), { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } = require('fs'), { join, resolve } = require('path')
-const { version } = require('../package.json'), src = join(__dirname, 'kurulum'), dist = resolve(__dirname, '../dist'), sys = process.env.SystemRoot || 'C:\\Windows'
+const { version } = require('../package.json'), src = join(__dirname, 'kurulum'), dist = resolve(__dirname, '..', process.env.TLK_DIST || 'dist'), sys = process.env.SystemRoot || 'C:\\Windows'
 const net = join(sys, 'Microsoft.NET', 'Framework64', 'v4.0.30319'), size = (d) => readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(join(d, e.name)) : statSync(join(d, e.name)).size), 0)
 exports.build = ({ inner, out, bytes }) => {
   const tmp = join(dist, 'kurulum-ek'); rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true })

@@ -28,7 +28,7 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 | Bölüm | Ne yapar |
 |---|---|
 | **Tuval** | Sohbet, not, web sayfası, terminal, çizim, resim ve canlı klasör kartları. Çerçeveler, oklar, hazır masalar |
-| **Akışlar** | Oklar cevabı sonrakine taşır. Denetleyen adım, iş dağıtan şef, zamanlama; tur, süre ve token sınırı |
+| **Akışlar** | Oklar cevabı sonrakine taşır. Denetleyen adım, hata olunca izlenecek ayrı yol, iş dağıtan şef, zamanlama; tur, süre ve token sınırı |
 | **Görev panosu** | İşleri kart olarak yaz, bir yapay zekânın üstüne bırak. GitHub’daki açık sorun kayıtları göreve döner; biten işi gördükten sonra birleştirme isteği (pull request) olarak gönderirsin |
 | **Yarış** | Aynı işi iki ila dört yapay zekâya ayrı kopyalarda yaptır. Dosya dosya karşılaştır, birini al |
 | **Gün özeti** | Bugün hangi yapay zekâ ne yaptı, ne kadar hak harcadı, ne yarım kaldı |

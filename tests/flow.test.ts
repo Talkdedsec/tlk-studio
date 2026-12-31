@@ -31,3 +31,11 @@ test('her döngüde sınırlanan bir ok vardır', () => {
   expect(karisik.map((x) => isBack(karisik, x))).toEqual([false, true, false])
   expect(starts({ nodes: [g, n('b', 400), n('a', 50)], edges: kosulsuz }, g).map((x) => x.id)).toEqual(['a'])
 })
+test('hata oku: olağan cevap oradan gitmez, akış onunla başlamaz, döngüsü sınırlanır', () => {
+  const h = (a: string, b: string): CanvasEdge => ({ id: a + '!' + b, fromNode: a, toNode: b, atolye: { fail: true } }), es = [e('yaz', 'bak'), h('yaz', 'onar'), e('onar', 'yaz')]
+  expect(route(es.slice(0, 2), 'her şey').go.map((x) => x.toNode)).toEqual(['bak']); expect(route([es[1]], 'x')).toMatchObject({ go: [], stuck: false })
+  expect(starts({ nodes: [g, n('yaz', 10), n('onar', 200), n('bak', 500)], edges: es }, g).map((x) => x.id)).toEqual(['yaz']); expect(isBack(es, es[1])).toBe(true); expect(isBack(es, es[0])).toBe(false)
+  const don = [e('a', 'b', 'PASS'), h('b', 'a')], uzun = [e('a', 'b'), e('b', 'c'), h('c', 'a')], yer = [g, n('a', 10), n('b', 200), n('c', 400)]
+  expect(starts({ nodes: yer.slice(0, 3), edges: don }, g).map((x) => x.id)).toEqual(['a']); expect(starts({ nodes: yer, edges: uzun }, g).map((x) => x.id)).toEqual(['a'])
+  const son = [h('a', 'b'), e('b', 'c')]; expect(starts({ nodes: [g, n('a', 10), n('b', 200), n('c', 400)], edges: son }, g).map((x) => x.id)).toEqual(['a'])
+})

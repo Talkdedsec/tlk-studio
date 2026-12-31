@@ -1,6 +1,6 @@
 // Kurulum istemeyen sürüm: aynı programın klasörü, yanında portable.txt ile zip olur. Ayarlar ve kasa programın yanında durur.
 const { execFileSync } = require('child_process'), { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } = require('fs'), { join, resolve } = require('path')
-const dist = resolve(__dirname, '../dist'), { version } = require('../package.json'), from = join(dist, 'win-unpacked'), zip = join(dist, `TLK-Studio-Portable-${version}.zip`), side = join(dist, 'portable-ek')
+const dist = resolve(__dirname, '..', process.env.TLK_DIST || 'dist'), { version } = require('../package.json'), from = join(dist, 'win-unpacked'), zip = join(dist, `TLK-Studio-Portable-${version}.zip`), side = join(dist, 'portable-ek')
 if (!existsSync(join(from, 'TLK Studio.exe'))) throw new Error('dist/win-unpacked yok')
 rmSync(zip, { force: true }); rmSync(side, { recursive: true, force: true }); mkdirSync(side)
 // Windows'un tar programı ad değiştiremez; klasör zip hazırlanırken doğru adı taşır, sonra yerine döner.

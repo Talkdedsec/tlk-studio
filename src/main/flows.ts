@@ -37,15 +37,25 @@ const nameOf = (n?: CanvasNode) => (n?.file ? baseOf(n.file) : n?.url ? n.url.re
 
 const termAt = async (p: string) => { let c = ''; try { c = String(JSON.parse(await vault.read(p)).step ?? '').trim() } catch { /* boş ya da bozuk dosya */ } return { cmd: c, cwd: vault.workdir(p) } }
 /** Uzun süren adım: akış durdurulursa iş kesilir, sonucu da geçmez. */
-const during = async (f: Flow, to: string, name: string, given: string, stop: () => void, work: Promise<string>, after?: () => void) => {
+const during = async (f: Flow, to: string, name: string, given: string, stop: () => void, work: Promise<string>, after?: () => void, bad?: () => boolean) => {
   const gen = f.gen, end = carryOn(f, { to, text: given }); f.soon++; f.stops.add(stop); push(f)
   let text = '', err = ''
   try { text = await work } catch (e) { err = (e as Error).message }
   f.stops.delete(stop); if (gen !== f.gen) return
   end()
   f.soon = Math.max(0, f.soon - 1); after?.()
-  if (err) { need(f, { kind: 'empty', from: to, to, text: given, why: `${name}: ${err}` }); return push(f) }
+  if (err) return broke(f, to, given, `${name}: ${err}`)
+  // Komut hata verdiyse ve bunun için ayrı bir ok varsa sonuç yalnız oradan gider.
+  if (bad?.() && load(f)?.edges.some((e) => e.fromNode === to && e.atolye?.fail) && !load(f)!.edges.some((e) => e.fromNode === to && e.atolye?.when)) return broke(f, to, given, `${name} hata verdi`, text)
   log(f, `${name} bitti`); pass(f, to, text)
+}
+/** Adım hata verdi: hata oku varsa iş oradan sürer, yoksa kullanıcıya sorulur. */
+const broke = (f: Flow, from: string, task: string, why: string, detail = '') => {
+  const d = load(f), l = d?.edges.filter((e) => e.fromNode === from && e.atolye?.fail) ?? []
+  // Bu cevabı bekleyen kart varsa kullanıcı yine de görür; yoksa akış sessizce takılırdı.
+  if (!d || !l.length || waits(f, from).length) need(f, { kind: 'empty', from, to: from, text: task, why }); else log(f, why)
+  if (d && l.length) { log(f, `${nameOf(nodeOf(f, from))} hata verdi, iş hata okundan gitti`); for (const e of l) carry(f, e, `${why}\n\n${detail ? detail + '\n\n' : ''}Verilen iş:\n${task}`, d.edges) }
+  push(f)
 }
 /** ok: kullanıcının ekranda görüp onayladığı komut. Dosya bir kez okunur; okunan onaylanandan farklıysa yeniden sorulur. */
 const command = async (f: Flow, to: string, p: string, text: string, ok?: { cmd?: string; cwd?: string; always?: boolean }) => {
@@ -58,11 +68,12 @@ const command = async (f: Flow, to: string, p: string, text: string, ok?: { cmd?
   // Aynı terminalin komutları üst üste binmez, sırayla çalışır.
   if (f.on.has(to)) { const end = carryOn(f, { to, text }); f.line.set(to, [...(f.line.get(to) ?? []), () => { end(); void command(f, to, p, text, ok) }]); return push(f) }
   log(f, `${name} çalışıyor: ${cmd}`)
-  let r: steps.Run; try { r = steps.run(cwd, cmd, text) } catch (e) { need(f, { kind: 'empty', from: to, to, text, why: `${name}: ${(e as Error).message}` }); return push(f) }
+  let r: steps.Run; try { r = steps.run(cwd, cmd, text) } catch (e) { return broke(f, to, text, `${name}: ${(e as Error).message}`) }
   f.on.add(to)
   // Son satır PASS ya da FAIL olur; böylece komutun sonucu da koşullu oklardan geçer.
-  return during(f, to, name, text, r.stop, r.done.then((x) => `Komut: ${cmd}\n\n\`\`\`\n${x.out || '(çıktı yok)'}\n\`\`\`\n\n${x.late ? '10 dakikada bitmediği için durduruldu' : `Çıkış kodu: ${x.code}`}\n${x.code === 0 && !x.late ? 'PASS' : 'FAIL'}`),
-    () => { f.on.delete(to); const [n, ...rest] = f.line.get(to) ?? []; f.line.set(to, rest); n?.() })
+  let wrong = false
+  return during(f, to, name, text, r.stop, r.done.then((x) => ((wrong = x.code !== 0 || !!x.late), `Komut: ${cmd}\n\n\`\`\`\n${x.out || '(çıktı yok)'}\n\`\`\`\n\n${x.late ? '10 dakikada bitmediği için durduruldu' : `Çıkış kodu: ${x.code}`}\n${x.code === 0 && !x.late ? 'PASS' : 'FAIL'}`)),
+    () => { f.on.delete(to); const [n, ...rest] = f.line.get(to) ?? []; f.line.set(to, rest); n?.() }, () => wrong)
 }
 const notes = new Map<string, Promise<unknown>>()
 const deliver = async (f: Flow, to: string, text: string) => {
@@ -107,7 +118,7 @@ const hand = async (f: Flow, to: string, text: string) => {
   const msg = [brief && `Akışın amacı: ${brief}`, text, refs.length && `Bağlı kaynaklar (önce bunlara bak):\n${refs.join('\n')}`, words.length && `Cevabının son satırı yalnızca şu kelimelerden biri olsun: ${words.join(', ')}`].filter(Boolean).join('\n\n')
   log(f, `${nameOf(n)} işe başladı`)
   const sending = chats.send(n.file, msg, f.mark + '#' + f.gen); push(f)
-  try { await sending } catch (e) { f.s.live = f.s.live.filter((x) => x !== to); f.work.delete('is:' + to); need(f, { kind: 'empty', from: to, to, text, why: `${nameOf(n)}: ${(e as Error).message}` }) }
+  try { await sending } catch (e) { f.s.live = f.s.live.filter((x) => x !== to); f.work.delete('is:' + to); broke(f, to, text, `${nameOf(n)}: ${(e as Error).message}`) }
   push(f)
 }
 /** Beklemeli, hakemli ve içerik koşullu okları süzer; uygunsa iletiyi yola koyar. */
@@ -128,7 +139,7 @@ const along = async (f: Flow, e: CanvasEdge, text: string) => {
 }
 const together = (f: Flow, to: string, b: Bag, names: Map<string, string>) => { clearTimeout(b.timer); void deliver(f, to, [...b.got].map(([n, t]) => `## ${names.get(n)}\n\n${t}`).join('\n\n')) }
 const join = (f: Flow, e: CanvasEdge, text: string) => {
-  const mode = e.atolye?.mode ?? 'every'
+  const mode = e.atolye?.fail ? 'every' : e.atolye?.mode ?? 'every'
   if (mode === 'every' || mode === 'free') return void deliver(f, e.toNode, text)
   const d = load(f); if (!d) return
   if (mode !== 'all') {
@@ -142,7 +153,7 @@ const join = (f: Flow, e: CanvasEdge, text: string) => {
     return push(f)
   }
   const names = new Map(d.c.nodes.map((n) => [n.id, nameOf(n)]))
-  const b = f.wait.get(e.toNode) ?? { need: d.edges.filter((x) => x.toNode === e.toNode && x.atolye?.mode === 'all' && !d.c.nodes.some((n) => n.id === x.fromNode && isSource(n) && !isPage(n, d.edges))).map((x) => x.fromNode), got: new Map() }
+  const b = f.wait.get(e.toNode) ?? { need: d.edges.filter((x) => x.toNode === e.toNode && x.atolye?.mode === 'all' && !x.atolye.fail && !d.c.nodes.some((n) => n.id === x.fromNode && isSource(n) && !isPage(n, d.edges))).map((x) => x.fromNode), got: new Map() }
   b.got.set(e.fromNode, text); f.wait.set(e.toNode, b)
   if (b.need.some((n) => !b.got.has(n))) { log(f, `${names.get(e.toNode)} bekliyor: ${b.got.size}/${b.need.length}`); return push(f) }
   f.wait.delete(e.toNode)
@@ -196,7 +207,9 @@ chats.whenDone((path, answer, error, by, info) => {
     if (!n) continue
     f.s.live = f.s.live.filter((x) => x !== n); const task = f.work.get('is:' + n)?.text ?? ''; f.work.delete('is:' + n)
     const mine = by === f.mark + '#' + f.gen; if (mine) f.s.spent = (f.s.spent ?? 0) + (info?.tokens ?? 0)
-    if (mine && (error || !answer)) need(f, { kind: 'empty', from: n, to: n, text: task, why: `${baseOf(path)}: ${error ?? 'boş cevap verdi'}` })
+    // Kullanıcının durdurduğu sohbet hata sayılmaz; iş başka karta kaçmaz.
+    if (mine && (error === chats.STOPPED || error === chats.PULLED)) need(f, { kind: 'empty', from: n, to: n, text: task, why: `${baseOf(path)}: ${error}` })
+    else if (mine && (error || !answer)) broke(f, n, task, `${baseOf(path)}: ${error ?? 'boş cevap verdi'}`)
     else if (mine) { log(f, `${baseOf(path)} bitirdi${cost(info)}`); pass(f, n, answer) }
     const [q, ...rest] = f.next.get(n) ?? []
     if (q !== undefined) { const gen = f.gen; f.next.set(n, rest); f.soon++; setTimeout(() => { if (gen !== f.gen) return; f.soon = Math.max(0, f.soon - 1); void deliver(f, n, q) }, 30) }
@@ -206,7 +219,7 @@ chats.whenDone((path, answer, error, by, info) => {
   if (!by && answer && !error) for (const f of flows.values()) { const d = load(f), n = d?.g.atolye?.flow?.mine && !f.s.paused && d.c.nodes.find((x) => x.file === path && inside(d.g, x)); if (n) { log(f, `${baseOf(path)} sana cevap verdi, sonraki karta geçti`); pass(f, n.id, answer) } }
 })
 /** Cevap gelmeyen adım beklenmez: onu bekleyen kartlar eldekilerle sürer. */
-const waits = (f: Flow, from: string) => load(f)?.edges.filter((e) => e.fromNode === from && ['all', 'some'].includes(e.atolye?.mode ?? '')) ?? []
+const waits = (f: Flow, from: string) => load(f)?.edges.filter((e) => e.fromNode === from && !e.atolye?.fail && ['all', 'some'].includes(e.atolye?.mode ?? '')) ?? []
 const without = (f: Flow, from: string) => { const l = waits(f, from); log(f, `${nameOf(nodeOf(f, from))} atlandı, akış eldeki cevaplarla sürüyor`); for (const e of l) join(f, e, '(Bu sohbetten cevap alınamadı. Eldeki bilgilerle devam et.)') }
 
 export const start = async (canvas: string, group: string, text: string, asLines: boolean, only?: Set<string>) => {
@@ -241,7 +254,7 @@ export const stop = async (canvas: string, group: string) => {
 export const pause = (canvas: string, group: string, on: boolean) => { const f = get(canvas, group); f.s.paused = on; log(f, on ? 'Duraklatıldı' : 'Sürüyor'); if (!on) { const h = f.held; f.held = []; for (const x of h) x() } push(f) }
 export const settle = async (canvas: string, group: string, pid: string, action: 'keep' | 'drop' | 'back' | 'skip', text?: string) => {
   const f = get(canvas, group), p = f.s.pending.find((x) => x.id === pid), d = load(f)
-  if (!p || !d) return
+  if (!p || !d) return false
   if (action === 'skip' && !waits(f, p.from).length) throw new Error('Bu kartı bekleyen başka adım yok')
   f.s.pending = f.s.pending.filter((x) => x !== p)
   const e = d.edges.find((x) => x.id === p.edge), agreed = p.to && fileOf(f, p.to); if (action !== 'drop' && agreed) f.only?.add(agreed)
@@ -252,8 +265,12 @@ export const settle = async (canvas: string, group: string, pid: string, action:
   else if (e) { if (p.kind === 'tries') f.tries.delete(e.id); void along(f, e, p.text) }
   else if (p.kind === 'route') { const to = d.edges.filter((x) => x.fromNode === p.from && x.atolye?.when === text); for (const x of to) void along(f, x, p.text) }
   else if (p.to && p.text) await deliver(f, p.to, p.text)
-  push(f)
+  push(f); return true
 }
+/** Bekleyen işin gideceği sohbetler; onay istenirken yetkileri buna göre denetlenir. */
+export const targets = (canvas: string, group: string, p: FlowPending, action: string, word?: string) => { const f = get(canvas, group), d = load(f); if (!d || action === 'drop') return []; const l = action === 'back' ? [p.from] : action === 'skip' ? waits(f, p.from).map((e) => e.toNode) : p.kind === 'route' ? d.edges.filter((e) => e.fromNode === p.from && e.atolye?.when === word).map((e) => e.toNode) : [p.to ?? p.from]; return l.flatMap((n) => { const x = fileOf(f, n); return x?.endsWith('.chat') ? [x] : [] }) }
+/** Karar kelimesi bekleyen kartın yolları. */
+export const waysOf = (canvas: string, group: string, from: string) => [...new Set((load(get(canvas, group))?.edges ?? []).flatMap((e) => (e.fromNode === from && e.atolye?.when ? [e.atolye.when] : [])))]
 export const waiting = () => [...flows.values()].reduce((a, f) => a + f.s.pending.length, 0)
 /** Sohbet, çalışan bir akışın adımı mı? Öyleyse adım adım bildirim verilmez. */
 export const owns = (path: string) => [...flows.values()].some((f) => (f.s.running || f.s.live.length) && load(f)?.c.nodes.some((n) => n.file === path))

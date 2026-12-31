@@ -29,6 +29,8 @@ const live = new Map<string, Live>()
 const on = (l: Live) => !!l.cur || !!l.closing
 type Done = (path: string, answer: string, error: string | undefined, mine: string | undefined, info?: { model?: string; tokens?: number }) => void
 const onDone: Done[] = []
+/** Bilerek durdurulan ya da sıradan çıkarılan iş; hata sayılmaz. */
+export const STOPPED = 'Durduruldu', PULLED = 'İleti sıradan çıkarıldı'
 export const whenDone = (f: Done) => { onDone.push(f) }
 
 export const newDoc = (p: Partial<ChatDoc> = {}): ChatDoc => { const s = getSettings(), provider = p.provider ?? s.provider; return { v: 1, provider, model: s.models[provider], permission: s.permission, sessions: {}, messages: [], ...p } }
@@ -145,7 +147,7 @@ const finish = async (l: Live, error?: string, tokens?: number) => {
   for (const p of c.parts) if (p.t === 'step' && p.status === 'run') { p.status = p.kind !== 'think' && (error || l.stopped) ? 'fail' : 'ok'; p.end = c.end = Date.now() }
   c.parts = c.parts.filter((p) => p.t !== 'text' || p.text.trim())
   c.end = Date.now(); c.tokens = tokens
-  c.error = l.stopped ? 'Durduruldu' : error
+  c.error = l.stopped ? STOPPED : error
   if (c.error && !l.stopped && (l.resets || LIMIT.test(c.error))) c.limit = { resets: l.resets && l.resets > Date.now() ? l.resets : await resetOf(l.s.doc.provider) }
   l.resets = undefined; save(l, true) // değişen dosyalar sayılırken kapanırsa cevap kaybolmasın
   if (l.before) try { const after = await undo.snapshot(l.s.cwd); if (after) c.undo = await undo.compare(l.s.cwd, l.before, after); if (c.undo) { c.undo.cwd = l.s.cwd; if (l.mates?.size) c.undo.shared = [...l.mates] } } catch (e) { console.error('değişen dosyalar', e) }
@@ -261,7 +263,7 @@ export const stop = async (path: string, mark?: string) => {
   l.stopped = true; const c = l.cur; l.agent?.stop()
   setTimeout(() => { if (l.cur === c) { drop(l); void finish(l) } }, 4000)
 }
-export const unqueue = async (path: string, q: string) => { const l = await get(path), it = l.s.queue.find((x) => x.id === q); if (!it) return; l.s.queue = l.s.queue.filter((x) => x !== it); queued(l); if (it.by) for (const f of onDone) f(path, '', 'İleti sıradan çıkarıldı', it.by) }
+export const unqueue = async (path: string, q: string) => { const l = await get(path), it = l.s.queue.find((x) => x.id === q); if (!it) return; l.s.queue = l.s.queue.filter((x) => x !== it); queued(l); if (it.by) for (const f of onDone) f(path, '', PULLED, it.by) }
 /** Durdurulan akışın sohbette sıra bekleyen iletilerini kaldırır; kullanıcının yazdıkları kalır. */
 export const unqueueBy = async (path: string, mark: string) => { const l = await get(path); l.s.queue = l.s.queue.filter((x) => !x.by?.startsWith(mark)); queued(l) }
 export const steer = async (path: string, q: string) => {
