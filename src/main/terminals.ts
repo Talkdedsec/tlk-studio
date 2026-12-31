@@ -10,7 +10,7 @@ export const open = (id: string, cwd: string, cols: number, rows: number, more: 
   const h = open_.get(id)
   if (h) { h.p.resize(Math.max(2, cols), Math.max(1, rows)); return { back: h.back } }
   const far = isRemote(cwd), sh = far ? which('ssh.exe') ?? 'ssh' : shellPath()
-  const p = pty.spawn(sh, far ? sshArgs(place(cwd), remoteShell(place(cwd), more.run), true) : /pwsh|powershell/i.test(sh) ? ['-NoLogo', ...(more.run ? ['-NoExit', '-Command', more.run] : [])] : more.run ? (/cmd/i.test(sh) ? ['/k', more.run] : ['-c', `${more.run}; exec "$SHELL"`]) : [], { name: 'xterm-256color', cols: Math.max(2, cols), rows: Math.max(1, rows), cwd: !far && existsSync(cwd) ? cwd : undefined, env: { ...process.env, ...more.env } as Record<string, string> })
+  const p = pty.spawn(sh, far ? sshArgs(place(cwd), remoteShell(place(cwd), more.run), true) : /pwsh|powershell/i.test(sh) ? ['-NoLogo', ...(more.run ? ['-NoExit', '-Command', more.run] : [])] : more.run ? (/cmd/i.test(sh) ? ['/k', more.run] : ['-c', `${more.run}; exec "${SHELL:-/bin/sh}"`]) : [], { name: 'xterm-256color', cols: Math.max(2, cols), rows: Math.max(1, rows), cwd: !far && existsSync(cwd) ? cwd : undefined, env: { ...process.env, ...more.env } as Record<string, string> })
   const t = { id, p, back: '' }; open_.set(id, t)
   p.onData((d) => { t.back = (t.back + d).slice(-MAX); emit({ type: 'term', id: t.id, data: d }) })
   p.onExit(() => { if (open_.get(t.id) === t) { open_.delete(t.id); emit({ type: 'termExit', id: t.id }) } })

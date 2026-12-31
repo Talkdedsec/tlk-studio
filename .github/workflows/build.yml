@@ -32,6 +32,34 @@ jobs:
       - run: npm run ${{ matrix.script }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+      # The finished package is installed and opened: window, files and terminal must work.
+      - name: Try the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist/TLK-Studio-Setup-*.exe) -ArgumentList '/S', '/D=C:\tlk' -Wait
+          node araclar/dene.cjs 'C:\tlk\TLK Studio.exe' dene.png
+      - name: Try the Mac disk image
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/tlk dist/TLK-Studio-*-$(uname -m).dmg
+          cp -R "/tmp/tlk/TLK Studio.app" /Applications/
+          codesign --verify --deep --strict "/Applications/TLK Studio.app"
+          node araclar/dene.cjs "/Applications/TLK Studio.app/Contents/MacOS/TLK Studio" dene.png
+      - name: Try the Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/TLK-Studio-*.deb
+          xvfb-run -a node araclar/dene.cjs "$(command -v tlk-studio)" dene.png
+          chmod +x dist/TLK-Studio-*.AppImage
+          xvfb-run -a node araclar/dene.cjs dist/TLK-Studio-*.AppImage dene-appimage.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens-${{ matrix.name }}
+          path: dene*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: TLK-Studio-${{ matrix.name }}
