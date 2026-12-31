@@ -238,7 +238,7 @@ test('akış: hepsini bekleyen kart, kaynak olarak bağlı web kartını bekleme
 test('akış: program kapanıp açılınca süren iş onay bekler, bekleyen kaybolmaz', async () => {
   const a = chat('KaliciA'), b = chat('KaliciB'), k = mini('KaliciAkis', [a, b], { ask: true }); sent.length = 0
   await fl.start(k, 'g', 'önemli iş', false); await until(() => sent.some((x) => x[0] === a)); fl.flush()
-  const back = await import('../src/main/flows?acilis1' as string) as typeof fl; back.restore()
+  const back = await import('../src/main/flows?acilis1' as string) as typeof fl; back.restore(); back.flush(true)
   expect(back.states(k)[0]).toMatchObject({ running: false, live: [] }); expect(back.states(k)[0].pending[0]).toMatchObject({ kind: 'empty', to: 'n0', text: 'önemli iş' })
   await finish(a, 'cevap A'); await until(() => need(k).length); fl.flush()
   const two = await import('../src/main/flows?acilis2' as string) as typeof fl; two.restore(); expect(two.states(k)[0].pending).toHaveLength(1); expect(two.states(k)[0].pending[0]).toMatchObject({ kind: 'ask', text: 'cevap A' })

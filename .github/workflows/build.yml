@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows, script: dist, files: dist/TLK-Studio-Setup-*.exe }
+          - { os: windows-latest, name: windows, script: dist, files: "dist/TLK-Studio-Setup-*.exe\ndist/TLK-Studio-Portable-*.zip" }
           - { os: macos-latest, name: macos, script: 'dist:mac', files: dist/TLK-Studio-*.dmg }
           - { os: macos-15-intel, name: macos-intel, script: 'dist:mac', files: dist/TLK-Studio-*-x64.dmg }
           - { os: ubuntu-latest, name: linux, script: 'dist:linux', files: "dist/TLK-Studio-*.AppImage\ndist/TLK-Studio-*.deb" }
@@ -44,7 +44,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Start-Process (Get-Item dist/TLK-Studio-Setup-*.exe) -ArgumentList '/S', '/D=C:\tlk' -Wait
+          ./araclar/dene/kurulum.ps1 (Get-Item dist/TLK-Studio-Setup-*.exe).FullName 'C:\tlk'
+          if ($LASTEXITCODE) { exit 1 }
+          node araclar/dene/tasinabilir.cjs (Get-Item dist/TLK-Studio-Portable-*.zip).FullName
+          if ($LASTEXITCODE) { exit 1 }
           node araclar/dene/dene.cjs 'C:\tlk\TLK Studio.exe' dene.png
           if ($LASTEXITCODE) { exit 1 }
           node araclar/dene/guncelle.cjs 'C:\tlk\TLK Studio.exe' (Get-Item dist/TLK-Studio-Setup-*.exe).FullName

@@ -15,9 +15,9 @@ const git = (cwd: string, args: string[], o: { env?: Record<string, string>; inp
 const line = async (cwd: string, args: string[]) => String(await git(cwd, args)).trim()
 const slug = (s: string) => s.toLowerCase().replace(/[ıİ]/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'sohbet'
 export const start = async (cwd: string, name: string): Promise<{ copy: Copy; cwd: string }> => {
-  if (isRemote(cwd)) throw new Error('Uzak klasörde kendi kopya açılamaz')
+  if (isRemote(cwd)) throw new Error('Uzak klasörde ayrı kopya açılamaz')
   let repo: string, from: string, sub: string
-  try { repo = await line(cwd, ['rev-parse', '--show-toplevel']); sub = await line(cwd, ['rev-parse', '--show-prefix']); from = await line(cwd, ['rev-parse', 'HEAD']) } catch { throw new Error('Bunun için klasör en az bir kayıtlı sürümü (commit) olan bir git deposu olmalı') }
+  try { repo = await line(cwd, ['rev-parse', '--show-toplevel']); sub = await line(cwd, ['rev-parse', '--show-prefix']); from = await line(cwd, ['rev-parse', 'HEAD']) } catch { throw new Error('Bunun için klasör, en az bir kaydı (commit) olan bir Git deposu olmalı') }
   const tag = `${slug(name)}-${id().slice(0, 4)}`, dir = join(app.getPath('userData'), 'kopyalar', `${slug(basename(repo))}-${tag}`), branch = `tlk/${tag}`
   mkdirSync(join(app.getPath('userData'), 'kopyalar'), { recursive: true })
   await git(repo, ['worktree', 'add', '-q', '-b', branch, dir, from])
@@ -39,7 +39,7 @@ export const diff = async (c: Copy) => {
 export const bring = async (c: Copy) => {
   const now = await tree(c); if (now === c.base) return { files: 0, base: now }
   const patch = await git(c.dir, ['diff', '--binary', '--no-ext-diff', '--no-textconv', c.base, now]), files = (await status(c)).files
-  try { await git(c.repo, ['apply', '--check', '--whitespace=nowarn', '-'], { input: patch }) } catch (e) { throw new Error(`Ana klasörde aynı yerler değişmiş, getirilmedi: ${(e as Error).message}`) }
+  try { await git(c.repo, ['apply', '--check', '--whitespace=nowarn', '-'], { input: patch }) } catch (e) { throw new Error(`Ana klasörde de aynı yerler değişmiş, şunlar getirilmedi: ${(e as Error).message}`) }
   await git(c.repo, ['apply', '--whitespace=nowarn', '-'], { input: patch }); return { files, base: now }
 }
 /** Kopyadaki değişiklikleri kendi dalına işler; ana klasöre dokunmaz. */
@@ -59,12 +59,12 @@ export const drop = async (c: Copy) => {
   await fs.rm(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   await git(c.repo, ['worktree', 'prune'])
   if (tip === c.from) { await git(c.repo, ['branch', '-D', c.branch]).catch(() => {}); return }
-  return `${c.branch} dalında kayıtlar olduğu için dal silinmedi`
+  return `${c.branch} dalında Git kayıtları olduğu için dal silinmedi`
 }
 /** Klasör kopyaya uygun mu, kaydedilmemiş kaç dosya var. */
 export const look = async (cwd: string): Promise<{ ok: boolean; why?: string; dirty: number }> => {
-  if (isRemote(cwd)) return { ok: false, why: 'Uzak klasörde kendi kopya açılamaz', dirty: 0 }
-  try { await line(cwd, ['rev-parse', 'HEAD']); return { ok: true, dirty: (await line(cwd, ['status', '--porcelain'])).split('\n').filter(Boolean).length } } catch { return { ok: false, why: 'Bunun için klasör en az bir kayıtlı sürümü (commit) olan bir git deposu olmalı', dirty: 0 } }
+  if (isRemote(cwd)) return { ok: false, why: 'Uzak klasörde ayrı kopya açılamaz', dirty: 0 }
+  try { await line(cwd, ['rev-parse', 'HEAD']); return { ok: true, dirty: (await line(cwd, ['status', '--porcelain'])).split('\n').filter(Boolean).length } } catch { return { ok: false, why: 'Bunun için klasör, en az bir kaydı (commit) olan bir Git deposu olmalı', dirty: 0 } }
 }
 /** Eklenen satırlarda bilinen anahtar biçimi olan dosyalar. */
 export const keysIn = (t: string) => t.split(/^(?=diff --git )/m).filter((x) => /^\+.*(-----BEGIN [A-Z ]*PRIVATE KEY|\bsk-(ant|proj|live|or)-[\w-]{16}|\bgh[pousr]_\w{30}|\bgithub_pat_\w{30}|\bAKIA[0-9A-Z]{16}\b|\bxox[abps]-[\w-]{16}|\bAIza[\w-]{35})/m.test(x)).map((x) => / b\/(.*)$/m.exec(x.split('\n')[0])?.[1] ?? '?')
@@ -78,9 +78,9 @@ export interface Going { files: { path: string; add: number; del: number }[]; ot
 /** GitHub'daki ana dala göre gidecek her şey: kopyadaki iş ve daha önce gönderilmemiş kayıtlar. */
 export const outgoing = async (c: Copy, base: string, repo = ''): Promise<Going> => {
   // Kopya bilgisi sohbet dosyasından gelir: yalnız programın açtığı, şu an açık olan dal gönderilir.
-  if (!/^tlk\/[\w-]+$/.test(c.branch) || c.branch === base || (await line(c.dir, ['symbolic-ref', '--short', 'HEAD']).catch(() => '')) !== c.branch) throw new Error('Kopyada başka bir dal açık, gönderilmedi')
+  if (!/^tlk\/[\w-]+$/.test(c.branch) || c.branch === base || (await line(c.dir, ['symbolic-ref', '--short', 'HEAD']).catch(() => '')) !== c.branch) throw new Error('Kopyada başka bir dal açık, değişiklikler gönderilmedi')
   await git(c.dir, ['fetch', '-q', 'origin', base], { env: { GIT_TERMINAL_PROMPT: '0' } }).catch(() => {})
-  const top = await line(c.dir, ['merge-base', `refs/remotes/origin/${base}`, 'HEAD']).catch(() => { throw new Error(`GitHub'daki ${base} dalı bulunamadı`) }), head = await line(c.dir, ['rev-parse', 'HEAD']), now = await tree(c)
+  const top = await line(c.dir, ['merge-base', `refs/remotes/origin/${base}`, 'HEAD']).catch(() => { throw new Error(`GitHub’daki ${base} dalı bulunamadı`) }), head = await line(c.dir, ['rev-parse', 'HEAD']), now = await tree(c)
   const files = (await line(c.dir, ['diff', '--no-renames', '--numstat', top, now])).split('\n').filter(Boolean).map((l) => { const [a, d, ...p] = l.split('\t'); return { path: p.join('\t'), add: +a || 0, del: +d || 0 } })
   // Kayıtların hepsi gider: sonradan silinmiş gizli dosya da geçmişte kalacağından her kayda tek tek bakılır.
   const plain = ['--no-renames', '--no-ext-diff', '--no-textconv'], past = String(await git(c.dir, ['log', '-p', '-m', '--format=', ...plain, `${top}..${head}`])), last = String(await git(c.dir, ['diff', ...plain, top, now]))

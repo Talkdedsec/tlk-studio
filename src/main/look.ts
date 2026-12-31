@@ -19,8 +19,8 @@ const shutNet = (n: number, c: { no: number }) => {
 }
 let line: Promise<unknown> = Promise.resolve()
 /** Aynı anda tek pencere açılır; istekler sırayla çizilir. */
-export const look = (path: string, a: { kart?: string; bas?: string[]; w?: number; h?: number }) => { const r = line.then(() => shoot(path, a)); line = r.catch(() => {}); return r }
-const shoot = async (path: string, a: { kart?: string; bas?: string[]; w?: number; h?: number }): Promise<Img> => {
+export const look = (path: string, a: { kart?: string; bas?: string[]; tus?: string[]; w?: number; h?: number }) => { const r = line.then(() => shoot(path, a)); line = r.catch(() => {}); return r }
+const shoot = async (path: string, a: { kart?: string; bas?: string[]; tus?: string[]; w?: number; h?: number }): Promise<Img> => {
   if (isPicture(path) && !/\.svg$/i.test(path)) { const im = nativeImage.createFromPath(vault.abs(path)); if (!im.isEmpty()) return { resim: jpg(im), metin: `${path} · ${im.getSize().width}×${im.getSize().height}` } }
   if (!page) throw new Error('Program henüz hazır değil')
   const wide = extOf(path) === 'canvas', width = clamp(a.w, 280, 1920, wide ? 1500 : 900), height = clamp(a.h, 200, 1600, wide ? 950 : 760)
@@ -50,7 +50,13 @@ const shoot = async (path: string, a: { kart?: string; bas?: string[]; w?: numbe
       for (const t of a.bas.slice(0, 10)) { const n = await Promise.race([wait(3000).then(() => 0), f.executeJavaScript(`(()=>{const q=${JSON.stringify(String(t))}.trim().toLocaleLowerCase('tr'),l=[...document.querySelectorAll('button,a,summary,label,input[type=button],input[type=submit],input[type=checkbox],[role=button],[onclick]')],n=(e)=>(e.innerText||e.value||e.getAttribute('aria-label')||e.title||e.id||'').trim().toLocaleLowerCase('tr'),e=l.find((x)=>n(x)===q)||l.find((x)=>n(x).includes(q));if(!e)return 0;e.click();return 1})()`)]); did.push(`${t}: ${n ? 'basıldı' : 'böyle bir düğme yok'}`); await wait(350) }
       await calm()
     }
+    if (a.tus?.length) {
+      const f = w.webContents.mainFrame.framesInSubtree.find((x) => x.url.startsWith('kart:')); if (!f) throw new Error('Kart açılmadı')
+      const l = a.tus.slice(0, 60).map(String)
+      for (const t of l) { await Promise.race([wait(2000), f.executeJavaScript(`(()=>{const k=${JSON.stringify(t === 'Space' ? ' ' : t)},c=k===' '?'Space':/^[a-z]$/i.test(k)?'Key'+k.toUpperCase():/^\\d$/.test(k)?'Digit'+k:k,e=document.activeElement||document.body,s=(t)=>e.dispatchEvent(new KeyboardEvent(t,{key:k,code:c,bubbles:true,cancelable:true}));s('keydown');setTimeout(()=>s('keyup'),70);return 1})()`)]); await wait(110) }
+      did.push(`Basılan tuşlar: ${l.join(' ')}`); await calm()
+    }
     if (im.isEmpty()) throw new Error('Resim alınamadı')
-    return { resim: jpg(im), metin: `${path} · ${width}×${height}${did.length ? `\n${did.join('\n')}` : ''}${net.no ? `\n${net.no} internet isteği bu görüntüde kapalıydı; kart gerçekte bunları yapar.` : ''}${logs.length ? `\nKartın hataları:\n${logs.join('\n')}` : ''}` }
+    return { resim: jpg(im), metin: `${path} · ${width}×${height}${did.length ? `\n${did.join('\n')}` : ''}${net.no ? `\n${net.no} internet isteği bu görüntü için engellendi; kart gerçekte bunları gönderir.` : ''}${logs.length ? `\nKartın hataları:\n${logs.join('\n')}` : ''}` }
   } finally { nets.delete(w.webContents.id); mine.delete(w); w.destroy() }
 }

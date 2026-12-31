@@ -31,6 +31,8 @@ export interface ChatDoc {
   /** Hangi yapay zekâya programın tanıtımı verildi (sürüm no). */
   knows?: Partial<Record<string, number>>
   instructions?: string
+  /** Soruları soran kart ya da mod; yalnız onun soru sohbetinde bulunur. */
+  asker?: string
   /** Süren oturuma en son söylenen kalıcı talimatlar. */
   rules?: string
   icon?: string
@@ -64,7 +66,12 @@ export interface FileRow { name: string; path: string; dir: boolean }
 export interface Later { id: string; text: string; at: number; /** Dosya program dışında değiştiği için onay bekliyor. */ held?: boolean; every?: 'hour' | 'five' | 'day' | 'week'; skills?: string[]; /** Yarıda kalan hangi cevabı sürdürecek. */ of?: string }
 export interface Account { id: string; provider: Provider; name: string }
 export interface Server { id: string; name: string; command?: string; args: string[]; url?: string; on: boolean; keys: string[]; scope?: 'all' | 'yardimci' | string[] }
-export interface Plugin { id: string; name: string; version: string; description: string; page?: string; permissions: string[]; skin?: { dark: Record<string, string>; light: Record<string, string> } }
+export interface Plugin {
+  /** Her kurulumda değişir; eski çerçeveler yeni izinleri devralmasın. */
+  rev?: string; id: string; name: string; version: string; description: string; pages: ModPage[]; permissions: string[]; /** İnternet izniyle açabileceği siteler. */ sites: string[]; /** Kullanıcının henüz onaylamadığı izinler; varken mod çalışmaz. */ pending?: string[]; skin?: { dark: Record<string, string>; light: Record<string, string> }; /** Programın görünümüne eklenen biçim. */ css?: string; /** Arka planda çalışan betiği var mı? */ script?: boolean; commands: ModCommand[]; /** Üst çubuktaki düğmenin yazısı. */ button?: string; /** Önceki hâli saklı mı? */ old?: boolean }
+/** Sayfanın durduğu yer: sekme, yan panel, ana sayfanın yeri, yüzen pencere. */
+export interface ModPage { id: string; file: string; name: string; place: 'tab' | 'side' | 'home' | 'float'; w?: number; h?: number }
+export interface ModCommand { id: string; name: string; key?: string }
 export interface RemoteState { on: boolean; url?: string; link?: string; qr?: string; error?: string; devices: { id: string; name: string; since: number; seen: number }[] }
 export type ChatStatus = 'idle' | 'working' | 'needs' | 'done' | 'error'
 export interface ChatState { path: string; doc: ChatDoc; status: ChatStatus; asks: Ask[]; queue: { id: string; text: string; by?: string; skills?: string[] }[]; wait?: boolean; /** Bekleme nedeni ve sırası. */ load?: string; /** Son tur kullanım hakkı dolduğu için durdu. */ limited?: boolean; /** Pencereye gönderilmeyen daha eski ileti sayısı. */ more?: number; /** Ajan bu andan beri ses vermiyor. */ quiet?: number; context?: { used: number; size?: number }; cwd: string }
@@ -249,7 +256,7 @@ export interface Api {
   github: { issues(path: string): Promise<{ repo: string; list: Issue[] }>; preview(chat: string): Promise<Outgoing>; send(chat: string, title: string, body: string, mark: string): Promise<{ url: string }> }
   usage: { get(): Promise<Usage>; day(d?: string): Promise<DaySum>; limits(): Promise<Limit[]>; load(): Promise<{ total: number; free: number; own: number; cpu: number; agents: string[] }>; /** Ajanların tuttuğu bellek; 'codex:' ortak süreçtir. */ memory(): Promise<{ path: string; bytes: number }[]>; rest(path: string): Promise<void> }
   customs: { save(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<Settings>; remove(id: Provider): Promise<Settings>; /** Bağlantıyı dener. */ test(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<{ ok: boolean; chat?: boolean; models?: number; why?: string }> }
-  card: { get(path: string): Promise<unknown>; set(path: string, data: unknown): Promise<void>; send(path: string, text: string): Promise<string>; emit(path: string, text: string): Promise<boolean>; fresh(path: string): Promise<FreshInfo | null>; allow(path: string, hash: string, every: number): Promise<void>; forbid(path: string): Promise<void>; refresh(path: string): Promise<void> }
+  card: { get(path: string): Promise<unknown>; set(path: string, data: unknown): Promise<void>; send(path: string, text: string): Promise<string>; /** Yapay zekâya sorar, cevabını verir. */ ask(path: string, text: string): Promise<string>; emit(path: string, text: string): Promise<boolean>; fresh(path: string): Promise<FreshInfo | null>; allow(path: string, hash: string, every: number): Promise<void>; forbid(path: string): Promise<void>; refresh(path: string): Promise<void> }
   workspace: { export(): Promise<string | null>; import(): Promise<string | null> }
   /** Pencerenin verilen parçasını resim olarak kaydettirir. */
   copy(text: string): Promise<void>
@@ -260,7 +267,7 @@ export interface Api {
   agents: { providers(): Promise<ProviderInfo[]>; models(p: Provider): Promise<ModelInfo[]> }
   accounts: { add(p: Provider, name: string): Promise<string>; use(p: Provider, id?: string): Promise<Settings>; remove(id: string): Promise<Settings>; /** Programın kendi bildirdiği giriş durumu; bildirmiyorsa null. */ status(p: Provider, id?: string): Promise<{ in: boolean; plan?: string } | null>; logout(p: Provider, id?: string): Promise<void>; /** Klasöre özel hesap; undefined seçimi kaldırır. */ folder(dir: string, p: Provider, id?: string): Promise<Settings> }
   servers: { save(s: Omit<Server, 'id' | 'keys'> & { id?: string }, values: Record<string, string>): Promise<Settings>; remove(id: string): Promise<Settings>; found(): Promise<{ name: string; from: string }[]>; adopt(name: string, from: string): Promise<Settings> }
-  plugins: { list(): Promise<Plugin[]>; install(): Promise<Plugin | null>; toggle(id: string, on: boolean): Promise<Settings>; remove(id: string): Promise<Settings>; sample(): Promise<string>; /** Programla gelen hazır eklentiler. */ ready(): Promise<Plugin[]>; add(id: string): Promise<Plugin> }
+  plugins: { list(): Promise<Plugin[]>; /** Donan ekran yenilendiyse bir kez doğru döner. */ stuck(): Promise<boolean>; install(): Promise<Plugin | null>; toggle(id: string, on: boolean): Promise<Settings>; remove(id: string): Promise<Settings>; sample(): Promise<string>; /** Programla gelen hazır eklentiler. */ ready(): Promise<Plugin[]>; add(id: string): Promise<Plugin>; /** Modu tek dosya olarak kaydeder. */ share(id: string): Promise<string | null>; /** Dosyadan mod kurar. */ open(): Promise<Plugin | null>; back(id: string): Promise<Plugin>; get(id: string): Promise<unknown>; set(id: string, data: unknown): Promise<void>; ask(id: string, text: string): Promise<string>; fetch(id: string, url: string, o?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<{ status: number; text: string }>; /** Komutu kullanıcıya sorup kasada çalıştırır. */ run(id: string, cmd: string): Promise<{ code: number | null; text: string }> }
   remote: { get(): Promise<RemoteState>; toggle(on: boolean): Promise<RemoteState>; renew(): Promise<RemoteState>; unpair(id: string): Promise<RemoteState> }
   openWindow(path: string): Promise<void>
   /** Programı yeniden başlatır (dil değişince). */
@@ -288,6 +295,8 @@ export interface Api {
 export type AppEvent =
   | { type: 'chat'; patch: ChatPatch }
   | { type: 'vault' }
+  | { type: 'mods' }
+  | { type: 'note'; path: string }
   /** Kullanıcının görmesi gereken sorun. */
   | { type: 'say'; text: string }
   | { type: 'file'; path: string }
@@ -295,7 +304,7 @@ export type AppEvent =
   | { type: 'term'; id: string; data: string }
   | { type: 'termExit'; id: string }
   | { type: 'flow'; state: FlowState }
-  | { type: 'goto'; path: string; focus?: boolean }
+  | { type: 'goto'; path: string; focus?: boolean; /** Yanına konduğu sohbet; ikisi birlikte gösterilir. */ near?: string }
   | { type: 'settings'; settings: Settings }
   /** Ajan içteki tarayıcıda sayfa açtı ya da kapattı. */
   | { type: 'web'; of: string; open: boolean }

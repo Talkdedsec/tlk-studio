@@ -17,7 +17,7 @@ interface S {
   palette: boolean; prefs: boolean; ask: { title: string; value: string; multi?: boolean; color?: boolean; /** Boş bırakılabilir. */ bare?: boolean; ok: string; run: (v: string) => void } | null
   /** Okunamayan dosyalar ve nedeni. */ bad: Record<string, string>
   /** Kurulum penceresi açık olan yapay zekâ. */ kur: Provider | null
-  dock: boolean; dockKind: 'term' | 'web' | 'files' | 'helper'; /** Ajanların açtığı sayfalar ve yan panelde seçili olan; boşsa kullanıcının kendi sayfası. */ webs: string[]; webOf: string; file: { of: string; path: string; line?: number } | null; fill: { path: string; text: string } | null; page: string; past: string | null; zoom: string | null; zooms: string[]; sure: { title: string; detail?: string; ok: string; run: () => void } | null; skillsN: number; side: boolean; diff: { path: string; msg: string; file: string } | null; review: string | null; /** GitHub'a gönderme penceresi. */ gonder: { chat: string; title?: string; body?: string } | null; goto: { path: string; n: number } | null; /** Aramada bulunan ileti; sohbet oraya kayar. */ spot: { path: string; msg: string } | null; /** Kenar çubuğunda birlikte seçilen dosyalar. */ rows: string[]; /** Bilgisayar pilde ve tasarruf açık. */ saving: boolean; edited: Record<string, number>
+  dock: boolean; dockKind: 'term' | 'web' | 'files' | 'helper' | `mod:${string}`; /** Ajanların açtığı sayfalar ve yan panelde seçili olan; boşsa kullanıcının kendi sayfası. */ webs: string[]; webOf: string; file: { of: string; path: string; line?: number } | null; fill: { path: string; text: string } | null; page: string; past: string | null; zoom: string | null; zooms: string[]; sure: { title: string; detail?: string; ok: string; run: () => void } | null; skillsN: number; side: boolean; diff: { path: string; msg: string; file: string } | null; review: string | null; /** GitHub'a gönderme penceresi. */ gonder: { chat: string; title?: string; body?: string } | null; goto: { path: string; near?: string; n: number } | null; /** Aramada bulunan ileti; sohbet oraya kayar. */ spot: { path: string; msg: string } | null; /** Kenar çubuğunda birlikte seçilen dosyalar. */ rows: string[]; /** Bilgisayar pilde ve tasarruf açık. */ saving: boolean; edited: Record<string, number>
 }
 export const useS = create<S>(() => ({
   settings: null as unknown as Settings, tree: [], paths: new Set(), stat: {}, chats: {}, recent: [], flows: {}, canv: {}, focus: {}, providers: [], models: {}, sel: [], toast: null, menu: null,
@@ -144,6 +144,9 @@ export const make = async (dir: string, kind: 'chat' | 'md' | 'canvas' | 'term' 
   const p = await attempt(api.vault.create(dir, name ?? def, '.' + kind, body)); if (p) void refresh(); return p
 }
 
+/** Tek istek kutusu: kart mı, mod mu, proje mi olacağına yapay zekâ karar verir. */
+export const wish = (dir: string) => prompt('Ne yaptırmak istiyorsun?', '', 'Yaptır', (t) => { const x = t.trim(); if (x) void make(dir, 'chat', x.replace(/[\\/:*?"<>|#\s]+/g, ' ').trim().split(' ').slice(0, 5).join(' ').slice(0, 40).trim() || 'İstek').then((p) => { if (p) { openTab(p); void attempt(api.chat.send(p, x)) } }) }, true)
+
 // --- odak
 export const loadFocus = async (path: string) => { try { await readFocus(path); broken(path) } catch (e) { broken(path, e); throw e } }
 const readFocus = async (path: string) => { const d = JSON.parse(await api.vault.read(path)) as FocusDoc; set((s) => ({ focus: { ...s.focus, [path]: { ...d, view: d.view ?? 'tiles', items: Array.isArray(d.items) ? d.items : [] } } })) }
@@ -247,6 +250,7 @@ export const boot = async () => {
       for (const k of late) void persist(fix(k))
       void patchSettings(next)
     } else if (e.type === 'flow') set((s) => ({ flows: { ...s.flows, [e.state.key]: e.state } }))
+    else if (e.type === 'goto' && e.near) { if (!alone) set({ goto: { path: e.path, near: e.near, n: Date.now() } }) }
     else if (e.type === 'goto') { if (!alone) void refresh().then(() => (e.focus ? openTab(e.path) : reveal(e.path))) }
     else if (e.type === 'web') {
       if (alone) return

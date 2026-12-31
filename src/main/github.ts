@@ -22,7 +22,7 @@ const run = (bin: string, args: string[], cwd: string, input?: string) => new Pr
 const gh = async (args: string[], cwd: string, input?: string) => {
   if (isRemote(cwd)) throw new Error('GitHub işleri uzak klasörde çalışmıyor')
   let b = find('gh'); if (!b) { await freshPath(); b = find('gh') }
-  if (!b) throw new Miss(`Bunun için GitHub'ın kendi programı gerekli: ${HELP}`)
+  if (!b) throw new Miss(`Bunun için GitHub’ın kendi programı gerekli: ${HELP}`)
   return run(b, args, cwd, input)
 }
 const repoOf = async (cwd: string) => { if (isRemote(cwd)) throw new Error('GitHub işleri uzak klasörde çalışmıyor'); const r = JSON.parse(await gh(['repo', 'view', await copies.repoAt(cwd), '--json', 'nameWithOwner,defaultBranchRef'], cwd)); return { name: String(r.nameWithOwner), base: String(r.defaultBranchRef?.name || 'main') } }
@@ -31,7 +31,7 @@ export const issues = async (p: string): Promise<{ repo: string; list: Issue[] }
   const cwd = vault.workdir(p), r = await repoOf(cwd), out = await gh(['issue', 'list', '--repo', r.name, '--state', 'open', '--limit', '60', '--json', 'number,title,body,url,labels'], cwd)
   return { repo: r.name, list: (JSON.parse(out) as any[]).map((x) => ({ no: x.number, title: String(x.title), text: String(x.body ?? '').slice(0, 20000), url: String(x.url), labels: (x.labels ?? []).map((l: any) => String(l.name)).slice(0, 6) })) }
 }
-const copyOf = async (chat: string) => { const s = await chats.open(chat); if (!s.doc.copy) throw new Error('GitHub’a göndermek için sohbet kendi kopyasında çalışmalı'); if (chats.busy(chat)) throw new Error('Önce sohbetin bitmesini bekle'); return s.doc.copy }
+const copyOf = async (chat: string) => { const s = await chats.open(chat); if (!s.doc.copy) throw new Error('GitHub’a göndermek için sohbet ayrı kopyada çalışmalı'); if (chats.busy(chat)) throw new Error('Önce sohbetin bitmesini bekle'); return s.doc.copy }
 /** Göndermeden önce kullanıcının göreceği her şey. Hiçbir şey göndermez. */
 export const preview = async (chat: string): Promise<Outgoing> => {
   const c = await copyOf(chat), r = await repoOf(c.dir), { files, others, risky, mark } = await copies.outgoing(c, r.base, r.name)
@@ -49,7 +49,7 @@ export const send = async (chat: string, title: string, body: string, mark: stri
     if (o.risky.length) throw new Error(`Gizli bilgi içerebilecek dosyalar var, gönderilmedi: ${o.risky.slice(0, 3).join(', ')}`)
     await copies.push(c, o, name)
     let url = c.pr
-    if (!url) { const out = await gh(['pr', 'create', '--repo', r.name, '--head', c.branch, '--base', r.base, '--title', name, '--body-file', '-'], c.dir, String(body ?? '')); url = /https:\/\/\S+\/pull\/\d+/.exec(out)?.[0]; if (!url) throw new Error('GitHub isteğin adresini vermedi') }
+    if (!url) { const out = await gh(['pr', 'create', '--repo', r.name, '--head', c.branch, '--base', r.base, '--title', name, '--body-file', '-'], c.dir, String(body ?? '')); url = /https:\/\/\S+\/pull\/\d+/.exec(out)?.[0]; if (!url) throw new Error('GitHub, açılan isteğin adresini vermedi') }
     await chats.mark(chat, { pr: url }); board.pr(chat, url); return { url }
   } finally { going.delete(chat) }
 }

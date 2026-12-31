@@ -35,7 +35,7 @@ export const acpModels = (p: Provider, cwd: string) => { let r = asking.get(p); 
 const ask = async (p: Provider, cwd: string) => {
   if (known.has(p)) return known.get(p)!
   const c = start(p, argsOf(p), cwd); c.stderr.resume(); let late: NodeJS.Timeout | undefined
-  const limit = new Promise<never>((_, no) => { late = setTimeout(() => no(new Error('Modeller 20 saniyede gelmedi. Bu yapay zekâda giriş yapılmış mı?')), 20000) })
+  const limit = new Promise<never>((_, no) => { late = setTimeout(() => no(new Error('Model listesi 20 saniyede gelmedi. Bu yapay zekâda giriş yaptın mı?')), 20000) })
   const go = async () => { const rpc = new Rpc(c, () => {}); await rpc.call('initialize', HELLO); const m = modelsOf(await rpc.call('session/new', { cwd, mcpServers: [] })); known.set(p, m); return m }
   try { return await Promise.race([go(), limit]) } finally { clearTimeout(late); killTree(c) }
 }
@@ -54,7 +54,7 @@ export const acp = (p: Provider) => (o: AgentOpts, emit: Emit): Agent => {
   const asks = new Map<string, any>(), always = new Set<string>()
   c.stderr.on('data', (d) => (err = (err + d).slice(-1500)))
   const end = (e?: string) => { if (!dead) { dead = true; emit({ t: 'exit', error: e }) } }
-  c.on('error', (e) => end(e.message)); c.on('exit', (code) => end(code ? lastWords(o.cwd, err) || `Ajan kapandı (${code})` : undefined))
+  c.on('error', (e) => end(e.message)); c.on('exit', (code) => end(code ? lastWords(o.cwd, err) || `Yapay zekâ programı kapandı (${code})` : undefined))
   const pick = (m: any, kinds: string[]) => { const x = kinds.map((k) => m.params.options.find((q: any) => q.kind === k)).find(Boolean); rpc.reply(m.id, { outcome: x ? { outcome: 'selected', optionId: x.optionId } : { outcome: 'cancelled' } }) }
   const rpc = new Rpc(c, (m) => {
     const u = m.params?.update
@@ -80,7 +80,7 @@ export const acp = (p: Provider) => (o: AgentOpts, emit: Emit): Agent => {
     const far = isRemote(o.cwd), dirs = [...(o.dirs ?? []), ...(p === 'gemini' && o.permission === 'ask' && !far ? [askDir()] : [])]
     const h = await rpc.call('initialize', HELLO), base = { cwd: place(o.cwd).path, mcpServers: far ? (o.far && h.agentCapabilities?.mcpCapabilities?.http ? [{ type: 'http', name: 'tlkstudio', url: o.far.url, headers: Object.entries(o.far.headers).map(([name, value]) => ({ name, value })) }] : []) : forAcp(o, !!h.agentCapabilities?.mcpCapabilities?.http), ...(dirs.length && h.agentCapabilities?.sessionCapabilities?.additionalDirectories ? { additionalDirectories: dirs } : {}) }
     // Eski Gemini ek klasör almaz; kural yüklenmeyince sormadan yazardı.
-    if (dirs.length > (o.dirs?.length ?? 0) && !h.agentCapabilities?.sessionCapabilities?.additionalDirectories) throw new Error('Bu Gemini sürümü yazmadan önce soramıyor; Gemini’yi güncelle ya da başka yetki seç')
+    if (dirs.length > (o.dirs?.length ?? 0) && !h.agentCapabilities?.sessionCapabilities?.additionalDirectories) throw new Error('Bu Gemini sürümü dosya değiştirmeden önce soramıyor; Gemini’yi güncelle ya da başka yetki seç')
     let r: any
     if (o.session && (h.agentCapabilities?.sessionCapabilities?.resume || h.agentCapabilities?.loadSession)) {
       loading = true
@@ -95,14 +95,14 @@ export const acp = (p: Provider) => (o: AgentOpts, emit: Emit): Agent => {
     const modes: any[] = r.modes?.availableModes ?? []
     const mode = MODE[o.permission].map((x) => modes.find((q) => x.test(q.id))).find(Boolean)
     if (mode && mode.id !== r.modes.currentModeId) await rpc.call('session/set_mode', { sessionId: sid, modeId: mode.id })
-    else if (!mode && modes.length && o.permission === 'read') throw new Error('Bu ajan salt okunur çalışmayı desteklemiyor')
+    else if (!mode && modes.length && o.permission === 'read') throw new Error('Bu yapay zekâ salt okunur çalışamıyor')
   })()
   ready.catch(() => {})
   return {
     async send(text) {
       await ready
       rpc.call('session/prompt', { sessionId: sid, prompt: [{ type: 'text', text }] }).then(
-        (r) => emit({ t: 'done', tokens: r.usage?.outputTokens, error: r.stopReason === 'refusal' ? 'Ajan bu isteği yapmayı reddetti' : undefined }),
+        (r) => emit({ t: 'done', tokens: r.usage?.outputTokens, error: r.stopReason === 'refusal' ? 'Yapay zekâ bu isteği yerine getirmeyi reddetti' : undefined }),
         (e) => { if (!dead) emit({ t: 'done', error: e.message }) })
     },
     stop() { for (const [k, m] of asks) { rpc.reply(m.id, { outcome: { outcome: 'cancelled' } }); asks.delete(k); emit({ t: 'unask', id: k }) } if (sid) rpc.notify('session/cancel', { sessionId: sid }) },

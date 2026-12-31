@@ -23,5 +23,5 @@ test('önizleme klasör dışına, gizli dosyaya ve programa açılmaz; değişm
 test('ajan belleği alt süreçlerle toplanır', () => {
   expect(usage.sumOf('10 1 100\r\n11 10 50\r\n12 11 5\r\n20 1 7\r\n', new Map([[10, 'A.chat'], [99, 'yok']]))).toEqual([{ path: 'A.chat', bytes: 155 }])
 })
-test('hazır eklentiler okunur', () => { expect(plugins.ready().map((p) => p.id).sort()).toEqual(['derin-mavi', 'durum-panosu', 'kum', 'odak-saati']) })
+test('hazır eklentiler okunur', () => { expect(plugins.ready().map((p) => p.id).sort()).toEqual(['derin-mavi', 'durum-panosu', 'hizli-not', 'kum', 'odak-saati', 'retro-ekran']) })
 test('açılış komutu onaysız sayılmaz', () => { expect(steps.trusted(dir, 'npm run dev')).toBe(false); steps.trust(dir, 'npm run dev'); expect(steps.trusted(dir, 'npm run dev')).toBe(true); expect(steps.trusted(dir, 'npm run kotu')).toBe(false) })

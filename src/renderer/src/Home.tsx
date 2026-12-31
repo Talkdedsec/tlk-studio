@@ -16,7 +16,7 @@ import { api, attempt, flat, get, make, menu, openTab, prompt, refresh, reveal, 
 import { ago, span } from './util'
 
 const hello = (h = new Date().getHours()) => (h < 6 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar')
-const big = (n: number) => (n >= 1e6 ? `${dec((n / 1e6).toFixed(1))} Mn` : n >= 1e4 ? `${Math.round(n / 1e3)} bin` : n.toLocaleString(LOC))
+const big = (n: number) => (n >= 1e6 ? `${dec((n / 1e6).toFixed(1))} milyon` : n >= 1e4 ? `${Math.round(n / 1e3)} bin` : n.toLocaleString(LOC))
 type Bar = { day: string; v: number; tip: string }
 /** Haftanın tek grafiği. Yalnız bugün renklidir; üstüne gelince o günün değeri okunur. */
 const Week = ({ bars }: { bars: Bar[] }) => {

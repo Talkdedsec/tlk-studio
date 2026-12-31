@@ -1,0 +1,10 @@
+{
+  "id": "retro-ekran",
+  "version": "1.0.0",
+  "name": "Retro ekran",
+  "description": "Eski terminal görünümü: sabit aralıklı yazı, köşeli kartlar, sağda duran kenar çubuğu.",
+  "skin": {
+    "dark": { "--bg": "#0b0f0c", "--panel": "#0e140f", "--card": "#111912", "--up": "#1a261c", "--line": "#29402d", "--ink": "#c9f2cf", "--dim": "#86ad8c", "--grid": "#1b2a1e" },
+    "light": { "--bg": "#f1ecd9", "--panel": "#e9e3cc", "--card": "#f7f3e4", "--up": "#ddd6bb", "--line": "#bdb591", "--ink": "#2f2c1c", "--dim": "#676142", "--grid": "#d8d1b4" }
+  }
+}

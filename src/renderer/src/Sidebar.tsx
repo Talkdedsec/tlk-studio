@@ -7,7 +7,7 @@ import { PIX, Star } from './Pixel'
 import { newTab } from './Cards'
 import { accountItems } from './Chat'
 import logo from './logo.svg'
-import { focusOn, removeMany, api, attempt, chatPdf, savePdf, flat, flushAll, get, make, menu, openTab, patchSettings, prompt, refresh, removeFile, renameFile, reveal, useS, type MenuItem } from './store'
+import { focusOn, removeMany, api, attempt, chatPdf, savePdf, flat, flushAll, get, make, menu, openTab, patchSettings, prompt, refresh, removeFile, renameFile, reveal, useS, type MenuItem, wish } from './store'
 import { hint } from './keys'
 import { ago } from './util'
 
@@ -21,7 +21,7 @@ const turnTheme = (e: React.MouseEvent, theme: 'light' | 'dark') => {
 }
 const made = (p?: string) => { if (p) openTab(p) }
 export const newItems = (dir: string): MenuItem[] => [
-  { label: 'Yeni sohbet', run: () => void make(dir, 'chat').then(made) }, { label: 'Yeni tuval', run: () => void make(dir, 'canvas').then(made) }, { label: 'Yeni not', run: () => void make(dir, 'md').then(made) }, { label: 'Yeni çizim', run: () => void make(dir, 'sketch').then(made) }, { label: 'Yeni görev panosu', run: () => void make(dir, 'pano').then(made) }, { label: 'Yeni yan yana yarış', run: () => void make(dir, 'yaris').then(made) }, { label: 'Yeni özel sekme…', run: () => newTab(dir) }, { label: 'Yeni odak', run: () => void make(dir, 'focus').then(made) },
+  { label: 'Bir şey yaptır…', run: () => wish(dir) }, { label: 'Yeni sohbet', run: () => void make(dir, 'chat').then(made) }, { label: 'Yeni tuval', run: () => void make(dir, 'canvas').then(made) }, { label: 'Yeni not', run: () => void make(dir, 'md').then(made) }, { label: 'Yeni çizim', run: () => void make(dir, 'sketch').then(made) }, { label: 'Yeni görev panosu', run: () => void make(dir, 'pano').then(made) }, { label: 'Yeni yarış', run: () => void make(dir, 'yaris').then(made) }, { label: 'Yeni özel sekme…', run: () => newTab(dir) }, { label: 'Yeni odak', run: () => void make(dir, 'focus').then(made) },
   ...CARDS.map((c) => ({ label: `Hazır kart: ${c.name}`, run: () => void make(dir, 'html', c.name, c.html).then(made) })),
   { label: 'Yeni klasör…', run: () => prompt('Klasörün adı', '', 'Oluştur', (v) => void attempt(api.vault.mkdir(dir, v)).then(refresh)) }
 ]

@@ -8,7 +8,7 @@ import { alone, toast, attempt, api, closeTab, dirOfActive, loadCanvas, loadFocu
 import { Body, Term, Web, askUrl } from './Cards'
 import { Canvas } from './Canvas'
 import { Guard } from './Guard'
-import { PluginPage } from './Extras'
+import { ModButtons, ModHome, ModHost, ModWindows, PluginPage, pageName, useMods } from './Mods'
 import { Focus } from './Focus'
 import { Install } from './Install'
 import { Home } from './Home'
@@ -29,8 +29,8 @@ import { chatMenu } from './Chat'
 const Day = lazy(() => import('./Day').then((m) => ({ default: m.Day })))
 const Prefs = lazy(() => import('./Prefs').then((m) => ({ default: m.Prefs })))
 const plug = (t: string) => /^(eklenti|sohbet|ana|gun):/.test(t)
-const host = (u: string) => { if (u === 'ana:') return 'Ana sayfa'; if (u === 'gun:') return 'Gün özeti'; if (u.startsWith('sohbet:')) return `${baseOf(u.slice(7))} · terminal`; if (plug(u)) { const n = u.slice(8).replaceAll('-', ' '); return n[0].toLocaleUpperCase(LOC) + n.slice(1) } try { return new URL(u).host } catch { return u } }
-const Page = ({ path, active }: { path: string; active: boolean }) => (path === 'ana:' ? <Home /> : path === 'gun:' ? <Suspense><Day /></Suspense> : path.startsWith('sohbet:') ? <div className="page-wrap"><Term id={path} of="" /></div> : plug(path) ? <PluginPage id={path.slice(8)} /> : path.startsWith('http') ? <Web url={path} bar /> : extOf(path) === 'canvas' ? <Canvas path={path} active={active} /> : extOf(path) === 'focus' ? <Focus path={path} /> : <div className={`page-wrap ${extOf(path)} ${extOf(path) === 'chat' ? 'tint' : ''}`} style={extOf(path) === 'chat' ? ({ '--tint': hueOf(path) } as React.CSSProperties) : undefined}><Body path={path} page /></div>)
+const host = (u: string) => { if (u === 'ana:') return 'Ana sayfa'; if (u === 'gun:') return 'Gün özeti'; if (u.startsWith('sohbet:')) return `${baseOf(u.slice(7))} · terminal`; if (plug(u)) { const m = pageName(u.slice(8)); if (m) return m; const n = u.slice(8).replaceAll('-', ' '); return n[0].toLocaleUpperCase(LOC) + n.slice(1) } try { return new URL(u).host } catch { return u } }
+const Page = ({ path, active }: { path: string; active: boolean }) => (path === 'ana:' ? <ModHome><Home /></ModHome> : path === 'gun:' ? <Suspense><Day /></Suspense> : path.startsWith('sohbet:') ? <div className="page-wrap"><Term id={path} of="" /></div> : plug(path) ? <PluginPage id={path.slice(8)} /> : path.startsWith('http') ? <Web url={path} bar /> : extOf(path) === 'canvas' ? <Canvas path={path} active={active} /> : extOf(path) === 'focus' ? <Focus path={path} /> : <div className={`page-wrap ${extOf(path)} ${extOf(path) === 'chat' ? 'tint' : ''}`} style={extOf(path) === 'chat' ? ({ '--tint': hueOf(path) } as React.CSSProperties) : undefined}><Body path={path} page /></div>)
 
 const idle = (f: () => void) => { const i = requestIdleCallback(f, { timeout: 4000 }); return () => cancelIdleCallback(i) }
 /** Tuval ya da odaktaki sohbetlerden bitmiş ve cevap bekleyenlerin sayısı. */
@@ -68,13 +68,14 @@ export const App = () => {
   // Pildeyken hareket durur; fişe takılınca geri gelir.
   useEffect(() => { let b: any; const f = () => useS.setState({ saving: s.saver !== false && !!b && !b.charging }); void (navigator as any).getBattery?.().then((x: any) => { b = x; f(); b.addEventListener('chargingchange', f) }, () => {}); f(); return () => b?.removeEventListener('chargingchange', f) }, [s.saver])
   useEffect(() => { if (!s.updates || alone) return; const f = () => { const k = 'son-denetim'; if (Date.now() - +(localStorage.getItem(k) ?? 0) < 864e5) return; localStorage.setItem(k, String(Date.now())); void api.update.check().then((r) => { if (r.last && r.last !== r.now) toast(`Yeni sürüm var: ${r.last}`, r.size ? { label: 'Güncelle', run: () => prefsAt('system') } : { label: 'İndirme sayfası', run: () => void api.openExternal(r.url!) }) }, () => {}) }; f(); const t = setInterval(f, 36e5); return () => clearInterval(t) }, [s.updates])
-  // Seçili görünüm eklentisinin renkleri
+  // Seçili görünüm modunun renkleri
+  const skin = useMods((m) => (m.off ? undefined : m.list.find((p) => p.id === s.skin)?.skin))
   useEffect(() => {
-    const r = document.documentElement; let on = true
+    const r = document.documentElement
     const names = ['bg', 'panel', 'card', 'up', 'line', 'ink', 'dim', 'grid', 'red', 'green', 'amber'], clear = () => names.forEach((k) => r.style.removeProperty('--' + k))
-    clear(); if (s.skin) void api.plugins.list().then((l) => { const c = l.find((p) => p.id === s.skin)?.skin; if (on && c) for (const [k, v] of Object.entries(c[r.dataset.theme === 'light' ? 'light' : 'dark'])) r.style.setProperty(k, v) })
-    return () => { on = false; clear() }
-  }, [s.skin, s.theme])
+    clear(); if (skin) for (const [k, v] of Object.entries(skin[r.dataset.theme === 'light' ? 'light' : 'dark'])) r.style.setProperty(k, v)
+    return clear
+  }, [skin, s.theme])
   useEffect(() => { addEventListener('keydown', onKey, true); return () => removeEventListener('keydown', onKey, true) }, [])
   // Açık pencere varken Tab arkaya kaçmaz, Esc odak nerede olursa olsun pencereyi kapatır.
   useEffect(() => {
@@ -93,11 +94,11 @@ export const App = () => {
     <Wall />
     {side && <Sidebar />}
     <main>
-      <div className={side ? 'topbar' : 'topbar lone'}>{!side && <button title={`Kenar çubuğu (${hint('side')})`} onClick={() => useS.setState({ side: true })}><PanelLeft size={15} /></button>}<Tabs /><button title={`Yardımcı (${hint('helper')})`} onClick={() => useS.setState(dock && kind === 'helper' ? { dock: false } : { dock: true, dockKind: 'helper' })}><Sparkles size={15} /><span className="lb">Yardımcı</span></button><button title={`Yan panel (${hint('dock')})`} onClick={() => useS.setState({ dock: !dock })}><PanelRight size={15} /><span className="lb">Yan panel</span></button><i className="winbtn" /></div>
+      <div className={side ? 'topbar' : 'topbar lone'}>{!side && <button title={`Kenar çubuğu (${hint('side')})`} onClick={() => useS.setState({ side: true })}><PanelLeft size={15} /></button>}<Tabs /><ModButtons /><button title={`Yardımcı (${hint('helper')})`} onClick={() => useS.setState(dock && kind === 'helper' ? { dock: false } : { dock: true, dockKind: 'helper' })}><Sparkles size={15} /><span className="lb">Yardımcı</span></button><button title={`Yan panel (${hint('dock')})`} onClick={() => useS.setState({ dock: !dock })}><PanelRight size={15} /><span className="lb">Yan panel</span></button><i className="winbtn" /></div>
       <Crumb path={s.active} />
-      <div className="stagearea"><div className="pane" style={{ flex: s.split ? part : 1 }} onPointerDownCapture={() => setHot(0)} onFocusCapture={() => setHot(0)}>{s.active ? <Guard key={sameKey(s.active)}><Page path={s.active} active={!s.split || !hot} /></Guard> : <Guard key="ana"><Home /></Guard>}</div>
+      <div className="stagearea"><div className="pane" style={{ flex: s.split ? part : 1 }} onPointerDownCapture={() => setHot(0)} onFocusCapture={() => setHot(0)}>{s.active ? <Guard key={sameKey(s.active)}><Page path={s.active} active={!s.split || !hot} /></Guard> : <Guard key="ana"><ModHome><Home /></ModHome></Guard>}</div>
         {s.split && <><i className="grip mid" onPointerDown={slide} /><div className="pane" style={{ flex: 1 - part }} onPointerDownCapture={() => setHot(1)} onFocusCapture={() => setHot(1)}><button className="unsplit" title="Yan görünümü kapat" onClick={() => void patchSettings({ split: undefined })}><X size={13} /></button><Guard key={sameKey(s.split)}><Page path={s.split} active={!!hot} /></Guard></div></>}{dock && <Guard><Dock /></Guard>}</div><AgentPages />
     </main>
-    <Menu /><Palette /><Past />{prefs && <Guard><Suspense><Prefs /></Suspense></Guard>}<Ask /><Diff /><Review /><Send /><Zoom /><Sure /><Tour /><Install /><Toast /><Tip />
+    <Menu /><Palette /><Past />{prefs && <Guard><Suspense><Prefs /></Suspense></Guard>}<Ask /><Diff /><Review /><Send /><Zoom /><Sure /><Tour /><Install /><Toast /><Tip /><ModWindows /><ModHost />
   </div>
 }

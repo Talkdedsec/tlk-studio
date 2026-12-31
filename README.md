@@ -34,11 +34,14 @@ A free workspace for people who work with more than one AI agent at a time. For 
 | **Day summary** | What each agent did today, what it used and what is unfinished |
 | **Focus** | A few chats tiled on one screen. Ask them all the same thing in one go |
 | **Chats** | Branching, going back, scheduled messages, images and files, several folders, separate Git worktrees |
+| **Make anything** | Ask a chat for a game, a tool or a change to the app itself: a panel, a button, a command, another look. It builds it and you use it right there. Mods can be shared as one file |
 | **Built-in browser** | An agent can open a page, read it and click. It asks before buying, sending or deleting |
 | **Agents that know the app** | A chat can add a card, tidy the canvas, start another chat or read a terminal, within the permission you gave it |
 | **Voice** | Talk instead of typing. Speech is recognised on your computer, and the audio never leaves it |
-| **Phone** | Read chats and answer questions from your phone on the same Wi-Fi |
-| **The rest** | Search across everything, plugins, themes, custom shortcuts, usage limits at a glance, English and Turkish |
+| **Phone** | Read chats and answer questions from your phone on the same network |
+| **The rest** | Search across everything, themes, custom shortcuts, usage limits at a glance, English and Turkish |
+
+<img src="docs/img/mods.webp" width="820" alt="A daily goals panel made from one message, open beside the chat that built it">
 
 <img src="docs/img/race.webp" width="820" alt="A race: two agents' results for the same job, compared file by file">
 
@@ -76,6 +79,7 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 
 1. Sign in to each agent once, by running `claude`, `codex` or `agy` in a terminal.
 2. From the [latest release](https://github.com/Talkdedsec/tlk-studio/releases/latest), download and open `TLK-Studio-Setup` on Windows (no admin rights needed), the `.dmg` on Mac, or the `.deb` or `.AppImage` on Linux.
+   On Windows you can also skip the installer: unzip `TLK-Studio-Portable` anywhere and open `TLK Studio.exe`. Settings and chats stay in that folder. It does not update itself.
 3. Choose a folder for your work, pick an agent and start with one of the ready-made layouts.
 
 GitHub Copilot CLI and OpenCode appear in the list too if you have them, and you can add any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com).
@@ -104,6 +108,7 @@ You can change every shortcut in Settings.
 
 - **Agents act on real files.** In *Unrestricted* an agent can run commands without asking. Start with *Ask first*, and keep your project in Git.
 - **The agents are separate products.** Your messages go to Anthropic, OpenAI or Google through their own programs, under their terms and your plan.
+- **Mods run on your computer.** Each one shows what it wants before it is installed, reaches only the sites it named and asks before every new command. Install only files from people you trust. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> turns them all off.
 - **The phone page is not encrypted.** It is off until you turn it on, and it is meant for your home network only. Unrestricted cannot be chosen from a phone.
 - **Voice needs a one-time download.** Up to about 1.3 GB, only when you turn it on. A short sentence takes about half a second on an NVIDIA card and longer without one.
 - **Remote folders do a little less.** Chats in a folder on another machine (over SSH) have no undo and no separate copy. They can use the app's own tools if the server allows port forwarding, and each change asks you first.

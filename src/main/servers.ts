@@ -11,14 +11,14 @@ import { put } from './disk'
 const file = () => join(app.getPath('userData'), 'baglanti-gizli.bin')
 const secrets = (): Record<string, Record<string, string>> => { try { return JSON.parse(safeStorage.decryptString(readFileSync(file()))) } catch { return {} } }
 /** Değiştirmeden önce okur: dosya var ama çözülemiyorsa üstüne yazıp eski anahtarları silmez. */
-const mine = (): ReturnType<typeof secrets> => { if (!existsSync(file())) return {}; try { return JSON.parse(safeStorage.decryptString(readFileSync(file()))) } catch { throw new Error('Kayıtlı anahtarlar okunamadı, üstüne yazılmadı. Windows oturumunu yeniden açıp dene.') } }
-const keep = (s: object) => { if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) throw new Error('Bu bilgisayarda güvenli saklama yok, gizli değer kaydedilmedi'); put(file(), safeStorage.encryptString(JSON.stringify(s))) }
+const mine = (): ReturnType<typeof secrets> => { if (!existsSync(file())) return {}; try { return JSON.parse(safeStorage.decryptString(readFileSync(file()))) } catch { throw new Error('Kayıtlı anahtarlar okunamadı, var olanlara dokunulmadı. Windows oturumunu yeniden açıp dene.') } }
+const keep = (s: object) => { if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) throw new Error('Bu bilgisayarda güvenli saklama yapılamıyor, gizli bilgi kaydedilmedi'); put(file(), safeStorage.encryptString(JSON.stringify(s))) }
 export const save = (s: Omit<Server, 'id' | 'keys'> & { id?: string }, values: Record<string, string>) => {
   const name = s.name.trim().replace(/[ıİ]/g, 'i').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\w-]/g, '-').slice(0, 40), all = getSettings().servers ?? []
   if (!name) throw new Error('Bağlantıya bir ad ver')
   if (name === 'atolye' || name === 'tlkstudio') throw new Error('Bu ad TLK Studio’nun kendi araçlarına ait')
   if (all.some((x) => x.name === name && x.id !== s.id)) throw new Error('Bu adda bir bağlantı var')
-  if (s.url ? !/^https?:\/\//.test(s.url) : !s.command?.trim()) throw new Error('Komut ya da http adresi gerekli')
+  if (s.url ? !/^https?:\/\//.test(s.url) : !s.command?.trim()) throw new Error('Komut ya da HTTP adresi gerekli')
   for (const k of Object.keys(values)) if (k !== '__ayni' && !/^[A-Za-z_][\w-]*$/.test(k)) throw new Error(`Geçersiz ad: ${k}`)
   const sid = s.id ?? id(), old = mine()
   if ('__ayni' in values) values = old[sid] ?? {}

@@ -11,13 +11,13 @@ const card = (n: string) => CARDS.find((c) => c.name === n)!.html, who = (instru
 
 /** Boş ekran yerine başlanacak düzenler. Dosyalar gerçektir; silinebilir, taşınabilir, değiştirilebilir. */
 export const LAYOUTS: Layout[] = [
-  { id: 'proje', name: 'Proje panosu', info: 'Geliştirme ve inceleme sohbeti, plan, yapılacaklar',
+  { id: 'proje', name: 'Proje panosu', info: 'Geliştirme ve inceleme sohbetleri, plan, yapılacaklar',
     frames: [{ label: 'Yapım', at: [0, 0, 960, 640], color: '#8b7cf0' }, { label: 'Plan', at: [1010, 0, 440, 640] }],
     parts: [{ id: 'a', kind: 'chat', name: 'Geliştirme', at: [30, 30, 435, 580] }, { id: 'b', kind: 'chat', name: 'İnceleme', at: [495, 30, 435, 580], text: who('Kodu incele, hataları ve riskleri önem sırasıyla yaz. İstenmedikçe dosya değiştirme.') },
       { id: 'c', kind: 'html', name: 'Yapılacaklar', at: [1040, 30, 380, 300], text: card('Yapılacaklar') }, { id: 'd', kind: 'md', name: 'Plan', at: [1040, 355, 380, 255], text: '# Plan\n\nNe yapıyoruz, bitince ne olacak?\n\n- [ ] İlk adım\n- [ ] Sonraki adım\n' }] },
   { id: 'ikili', name: 'Yazar ve denetçi', info: 'Biri yapar, diğeri denetler; onayınla sonuç nota geçer',
     frames: [{ label: 'Yaz ve denetle', at: [0, 0, 1640, 790], color: '#35b48a', brief: '' }],
-    parts: [{ id: 'a', kind: 'chat', name: 'Yazar', at: [40, 40, 400, 540], text: who('İsteneni yap. Denetçiden düzeltme gelirse yalnız onu düzelt ve sonucu yeniden ver.') }, { id: 'b', kind: 'chat', name: 'Denetçi', at: [620, 40, 400, 540], text: who('Gelen işi denetle, kendin düzeltme. Eksik ya da hata varsa kısaca yaz ve son satıra DÜZELT yaz. Kusursuzsa işin son halini aynen ver ve son satıra TAMAM yaz.') }, { id: 'c', kind: 'md', name: 'Sonuç', at: [1230, 40, 370, 540], text: '# Sonuç\n\n' }],
+    parts: [{ id: 'a', kind: 'chat', name: 'Yazar', at: [40, 40, 400, 540], text: who('İsteneni yap. Denetçiden düzeltme gelirse yalnız onu düzelt ve sonucu yeniden ver.') }, { id: 'b', kind: 'chat', name: 'Denetçi', at: [620, 40, 400, 540], text: who('Gelen işi denetle, kendin düzeltme. Eksik ya da hata varsa kısaca yaz ve son satıra DÜZELT yaz. Kusursuzsa işin son hâlini aynen ver ve son satıra TAMAM yaz.') }, { id: 'c', kind: 'md', name: 'Sonuç', at: [1230, 40, 370, 540], text: '# Sonuç\n\n' }],
     edges: [{ fromNode: 'a', toNode: 'b' }, { fromNode: 'b', toNode: 'a', fromSide: 'bottom', toSide: 'bottom', atolye: { when: 'DÜZELT', tries: 3 } }, { fromNode: 'b', toNode: 'c', atolye: { when: 'TAMAM', ask: true } }] },
   { id: 'gun', name: 'Günlük masa', info: 'Sohbet, yapılacaklar, sayaç ve hızlı notlar',
     frames: [{ label: 'Bugün', at: [0, 0, 1310, 640], color: '#d86fae' }],

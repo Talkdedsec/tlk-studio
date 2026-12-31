@@ -12,7 +12,7 @@ const sums = (name: string, i: any) => { const l = name === 'Edit' ? [lineDiff(S
 
 /** Claude'un bildirdiği kalan hak. Yalnız cevap gelirken öğrenilir. */
 const quota = new Map<string, Map<string, Limit>>()
-const SPAN: Record<string, [string, number]> = { five_hour: ['Claude · oturum', 300], seven_day: ['Claude · hafta', 10080], seven_day_opus: ['Claude · Opus haftası', 10080], seven_day_sonnet: ['Claude · Sonnet haftası', 10080] }
+const SPAN: Record<string, [string, number]> = { five_hour: ['Claude · oturum', 300], seven_day: ['Claude · hafta', 10080], seven_day_opus: ['Claude · Opus, haftalık', 10080], seven_day_sonnet: ['Claude · Sonnet, haftalık', 10080] }
 const note = (acct: string, i: any, emit: Emit) => {
   if (!i) return
   const [name, mins] = SPAN[i.rateLimitType] ?? ['Claude', undefined], resets = i.resetsAt ? i.resetsAt * 1000 : undefined, no = i.status === 'rejected'
@@ -27,7 +27,7 @@ export const claudeModels = async (): Promise<ModelInfo[]> => {
   const c = start('claude', ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio'], tmpdir(), {})
   try {
     const got = await new Promise<any[]>((ok, no) => {
-      const t = setTimeout(() => no(new Error('Claude modelleri zamanında gelmedi')), 15000), end = (e: Error) => { clearTimeout(t); no(e) }
+      const t = setTimeout(() => no(new Error('Claude’un model listesi zamanında alınamadı')), 15000), end = (e: Error) => { clearTimeout(t); no(e) }
       c.on('error', end); c.on('exit', () => end(new Error('Claude kapandı'))); c.stderr.resume()
       lines(c, (m) => { if (m.type === 'control_response' && m.response?.request_id === 'liste') { clearTimeout(t); ok(m.response.response?.models ?? []) } })
       c.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'liste', request: { subtype: 'initialize' } }) + '\n')

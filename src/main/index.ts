@@ -26,6 +26,7 @@ import * as fresh from './fresh'
 import * as granted from './granted'
 import { device } from './device'
 import * as plugins from './plugins'
+import { fetchFor } from './modnet'
 import * as remote from './remote'
 import * as control from './control'
 import * as browse from './browse'
@@ -111,17 +112,17 @@ const createWindow = (path?: string) => {
     if (d.reason === 'clean-exit' || quitting || w.isDestroyed()) return
     note(`ekran ${d.reason} ${d.exitCode}`)
     if (Date.now() - fell > 15000) { fell = Date.now(); return w.webContents.reload() }
-    if (!dialog.showMessageBoxSync(w, { type: 'error', buttons: ['Yeniden dene', 'Kapat'], title: 'TLK Studio', message: 'Ekran üst üste kapandı.', detail: 'Dosyaların ve konuşmaların yerinde duruyor.' })) w.webContents.reload(); else w.destroy()
+    if (!dialog.showMessageBoxSync(w, { type: 'error', buttons: ['Yeniden dene', 'Kapat'], title: 'TLK Studio', message: 'Program ekranı art arda kapandı.', detail: 'Dosyaların ve konuşmaların yerinde duruyor.' })) w.webContents.reload(); else w.destroy()
   })
   // Ekran on beş saniye yanıt vermezse sorulur; kendiliğinden düzelirse soru çıkmaz.
   let hung: NodeJS.Timeout | undefined
   w.on('responsive', () => { clearTimeout(hung); hung = undefined })
-  w.on('unresponsive', () => { hung ??= setTimeout(() => { hung = undefined; if (w.isDestroyed()) return; note('ekran yanıt vermiyor'); void dialog.showMessageBox(w, { type: 'warning', buttons: ['Bekle', 'Ekranı yenile'], defaultId: 0, cancelId: 0, title: 'TLK Studio', message: 'Ekran yanıt vermiyor.', detail: 'Yenilersen çalışan sohbetler sürer; son saniyede yazdığın kaydolmamış olabilir.' }).then((r) => { if (r.response === 1 && !w.isDestroyed()) w.webContents.forcefullyCrashRenderer() }) }, 15e3) })
+  w.on('unresponsive', () => { hung ??= setTimeout(() => { hung = undefined; if (w.isDestroyed()) return; note('ekran cevap vermiyor'); void dialog.showMessageBox(w, { type: 'warning', buttons: ['Bekle', 'Ekranı yenile'], defaultId: 0, cancelId: 0, title: 'TLK Studio', message: 'Ekran cevap vermiyor.', detail: 'Yenilersen çalışan sohbetler sürer; son yazdıkların kaydedilmemiş olabilir.' }).then((r) => { if (r.response === 1 && !w.isDestroyed()) { stuck = true; w.webContents.forcefullyCrashRenderer() } }) }, 15e3) })
   if (!path) w.on('close', (e) => {
     if (getSettings().tray && !leave && !quitting) { e.preventDefault(); return w.hide() }
     const n = chats.working().length
     if (n && !quitting) {
-      const r = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Çalışmaya devam et', 'Yine de kapat'], defaultId: 0, cancelId: 0, title: 'TLK Studio', message: `${n} ajan hâlâ çalışıyor.`, detail: 'Kapatırsan yaptıkları iş yarıda kalır. Konuşmalar saklanır.' })
+      const r = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Çalışmaya devam et', 'Yine de kapat'], defaultId: 0, cancelId: 0, title: 'TLK Studio', message: `${n} yapay zekâ hâlâ çalışıyor.`, detail: 'Kapatırsan yaptıkları iş yarıda kalır. Konuşmalar saklanır.' })
       if (r === 0) { e.preventDefault(); leave = false }
     }
   })
@@ -130,9 +131,15 @@ const createWindow = (path?: string) => {
 }
 
 let quitting = false
+/** Donan ekran yenilendi: modlar bir kez kapalı açılır. */
+let stuck = false
 /** Ek, belge türü satırının ardına girer; önüne girerse tarayıcı sayfayı eski usul çizer. */
 const within = (t: string, add: string) => { const d = /^\s*<!doctype[^>]*>/i.exec(t)?.[0] ?? ''; return d + add + t.slice(d.length) }
 const CARD_CSP = "default-src 'none'; script-src 'unsafe-inline' kart:; style-src 'unsafe-inline' kart:; img-src kart: data: blob: https:; font-src kart: data:; media-src kart: data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; form-action 'none'; base-uri 'none'"
+/** Modun koyduğu kart internete çıkamaz; ağ yalnız modun kendi izniyle açılır. */
+const MOD_CSP = CARD_CSP.replace(' https:;', ';').replace(/connect-src [^;]*/, "connect-src 'none'")
+/** Mod sayfası hiçbir biçim yazmasa da programın renkleriyle açılır. */
+const MOD_BASE = '<style>:where(html){background:var(--panel,#1b1c20);color:var(--ink,#f3f3f1);font:14px/1.5 system-ui;scrollbar-width:thin}</style>'
 const served = /\.(html?|css|js|mjs|json|png|jpe?g|gif|webp|avif|svg|woff2?|ttf|mp3|wav|mp4|webm)$/i
 const files = () => {
   // atolye://kasa/<yol> resimler ve duvar kağıdı; kart://kasa/<yol> kapalı kutudaki HTML kartlar.
@@ -147,10 +154,11 @@ const files = () => {
     } catch { return new Response('', { status: 404 }) }
   })
   protocol.handle('eklenti', async (r) => {
-    const u = new URL(r.url), f = plugins.page(u.host, decodeURIComponent(u.pathname.slice(1))); if (!f) return new Response('', { status: 404 })
+    const u = new URL(r.url), way = decodeURIComponent(u.pathname.slice(1)), f = plugins.page(u.host, way); if (!f) return new Response('', { status: 404 })
+    if (way === '__mod') return new Response('<!doctype html><meta charset="utf-8">' + plugins.BRIDGE + '<script src="mod.js"></script>', { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline' eklenti:; form-action 'none'; base-uri 'none'" } })
     const q = await net.fetch(pathToFileURL(f).toString()), h = new Headers(q.headers)
-    h.set('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline' eklenti:; style-src 'unsafe-inline' eklenti:; img-src eklenti: data: blob:; font-src eklenti: data:; form-action 'none'; base-uri 'none'"); h.delete('content-length')
-    return new Response(f.endsWith('.html') ? plugins.BRIDGE + (BUILT.includes(u.host) ? swap(await q.text()) : await q.text()) : q.body, { headers: h })
+    h.set('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline' eklenti:; style-src 'unsafe-inline' eklenti:; img-src eklenti: data: blob:; font-src eklenti: data:; media-src eklenti: data: blob:; form-action 'none'; base-uri 'none'"); h.delete('content-length')
+    return new Response(f.endsWith('.html') ? within(BUILT.includes(u.host) ? swap(await q.text()) : await q.text(), plugins.BRIDGE + KIT + MOD_BASE) : q.body, { headers: h })
   })
   // onizle://dosya/<sohbet>/<yol>: bağlı klasördeki sayfa, kapalı kutuda ve internete çıkmadan.
   protocol.handle('onizle', async (r) => {
@@ -163,7 +171,8 @@ const files = () => {
     try {
       if (!served.test(p) || p.split('/').some((x) => x.startsWith('.')) || /secrets?\.|credentials/i.test(p)) return new Response('', { status: 403 })
       const f = await net.fetch(pathToFileURL(vault.abs(p)).toString()), h = new Headers(f.headers), page = /\.html?$/i.test(p); if (page) h.delete('content-length')
-      h.set('Content-Security-Policy', CARD_CSP); if (page) h.set('Content-Type', 'text/html; charset=utf-8'); return new Response(page ? within(await f.text(), plugins.BRIDGE + KIT) : f.body, { status: f.status, headers: h })
+      const text = page ? await f.text() : ''
+      h.set('Content-Security-Policy', text.includes('<!-- atolye:mod -->') ? MOD_CSP : CARD_CSP); if (page) h.set('Content-Type', 'text/html; charset=utf-8'); return new Response(page ? within(text, plugins.BRIDGE + KIT) : f.body, { status: f.status, headers: h })
     } catch { return new Response('', { status: 404 }) }
   })
 }
@@ -196,7 +205,7 @@ const wire = () => {
   ipcMain.handle('settings.set', (e, p) => { if (!isOurs(e.senderFrame)) throw new Error('İzin yok'); const { vault: _v, accounts: _a, account: _c, dirAccounts: _d, servers: _s, plugins: _p, customs: _x, external: _e, skills: _k, ...rest } = p; const s = setSettings(rest); nativeTheme.themeSource = s.theme; apply(p); others(e, { type: 'settings', settings: s }); return s })
   handle('vault.tree', () => vault.tree())
   handle('vault.read', vault.read)
-  ipcMain.handle('vault.write', async (e, p: string, t: string, base?: string) => { if (!isOurs(e.senderFrame)) throw new Error('İzin yok'); if (p.endsWith('.chat')) throw new Error('Sohbet dosyası buradan yazılamaz'); const out = base === undefined ? t : await vault.merge(p, t, base); vault.writeNow(p, out); others(e, { type: 'file', path: p }); return out })
+  ipcMain.handle('vault.write', async (e, p: string, t: string, base?: string) => { if (!isOurs(e.senderFrame)) throw new Error('İzin yok'); if (p.endsWith('.chat')) throw new Error('Sohbet dosyası buradan değiştirilemez'); const out = base === undefined ? t : await vault.merge(p, t, base); vault.writeNow(p, out); others(e, { type: 'file', path: p }); if (p.endsWith('.md')) emit({ type: 'note', path: p }); return out })
   handle('vault.create', (d: string, n: string, e: string, t: string) => vault.create(d, n, e, e === '.chat' ? JSON.stringify(chats.newDoc(t ? JSON.parse(t) : {}), null, 1) : t))
   handle('vault.mkdir', vault.mkdir)
   handle('vault.rename', (p: string, n: string) => relocate(p, () => vault.rename(p, n)))
@@ -208,7 +217,7 @@ const wire = () => {
   handle('vault.savePicture', vault.savePicture)
   handle('vault.importFile', (d: string, f: string) => { if (!isPicture(f) || !statSync(f).isFile()) throw new Error('Yalnızca resim eklenebilir'); const p = vault.free(d, basename(f, extname(f)), extname(f).toLowerCase()); copyFileSync(f, vault.abs(p)); return p })
   handle('vault.pickFolder', () => pickFolder('Klasör seç'))
-  handle('vault.pickVault', async () => { const t = await pickFolder('Kasa klasörünü seç'); if (!t) return null; if (chats.working().length) throw new Error('Önce çalışan ajanları durdur'); try { mkdirSync(join(t, '.atolye', 'trash'), { recursive: true }); readdirSync(t) } catch { throw new Error('Bu klasör kullanılamıyor: yazma izni yok. Başka bir klasör seç.') } chats.closeAll(); setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {} }); app.relaunch(); quitting = true; app.quit(); return t })
+  handle('vault.pickVault', async () => { const t = await pickFolder('Kasa klasörünü seç'); if (!t) return null; if (chats.working().length) throw new Error('Önce çalışan yapay zekâları durdur'); try { mkdirSync(join(t, '.atolye', 'trash'), { recursive: true }); readdirSync(t) } catch { throw new Error('Bu klasör kullanılamıyor: yazma izni yok. Başka bir klasör seç.') } chats.closeAll(); setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {}, cards: [] }); app.relaunch(); quitting = true; app.quit(); return t })
   handle('vault.pickWallpaper', async () => {
     const f = (await dialog.showOpenDialog(win!, { title: 'Arka plan seç', properties: ['openFile'], filters: [{ name: 'Resim veya video', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'webm'] }] })).filePaths[0]
     if (!f) return null
@@ -257,22 +266,49 @@ const wire = () => {
   handle('servers.save', told((x: Server, v: Record<string, string>) => { servers.save(x, v); chats.renew() }))
   handle('servers.remove', told((x: string) => { servers.remove(x); chats.renew() }))
   handle('plugins.list', plugins.list)
-  handle('plugins.install', async () => {
-    const d = await pickFolder('Eklenti klasörünü seç'); if (!d) return null
-    const p = plugins.read(d), what = p.permissions.map((x) => ({ 'files.list': 'Dosya adlarını görür', 'notes.read': 'Notları okur', 'notes.write': 'Notları değiştirir', 'chats.read': 'Sohbetleri okur', 'chats.send': 'Sohbetlere ileti gönderir (yapay zekâya iş yaptırabilir)' })[x]).join('\n')
-    const r = await dialog.showMessageBox(win!, { type: 'question', buttons: ['Kur', 'Vazgeç'], defaultId: 1, cancelId: 1, title: 'Eklenti kur', message: `${p.name} ${p.version}`, detail: `${p.description}\n\n${what || 'Hiçbir izin istemiyor.'}` })
-    return r.response === 0 ? plugins.install(d) : null
-  })
-  handle('plugins.toggle', told((x: string, on: boolean) => { const l = (getSettings().plugins ?? []).filter((q) => q !== x); if (on && !plugins.list().some((q) => q.id === x)) throw new Error('Eklenti bulunamadı'); setSettings({ plugins: on ? [...l, x] : l }) }))
+  const bringMod = async (from: string) => { const d = plugins.copy(from); try { return await askMod(d) } finally { rmSync(d, { recursive: true, force: true }) } }
+  const askMod = async (d: string) => {
+    const p = plugins.read(d), r = await dialog.showMessageBox(win!, { type: 'question', buttons: ['Kur', 'Vazgeç'], defaultId: 1, cancelId: 1, title: 'Mod kur', message: plugins.list().some((q) => q.id === p.id) ? `${p.name} ${p.version}: var olan mod değişecek` : `${p.name} ${p.version}`, detail: `${plugins.about(p)}\n\nYalnız güvendiğin kişinin modunu kur.` })
+    if (r.response) return null; const x = plugins.install(d); emit({ type: 'mods' }); return x
+  }
+  handle('plugins.install', async () => { const d = await pickFolder('Mod klasörünü seç'); return d ? bringMod(d) : null })
+  handle('plugins.toggle', told(async (x: string, on: boolean) => {
+    const p = plugins.list().find((q) => q.id === x); if (on && !p) throw new Error('Mod bulunamadı')
+    if (on && p!.pending) { const r = await dialog.showMessageBox(win!, { type: 'question', buttons: ['İzin ver ve aç', 'Vazgeç'], defaultId: 1, cancelId: 1, title: 'Mod izinleri', message: `${p!.name} yeni izin istiyor`, detail: plugins.about(p!) }); if (r.response) return; plugins.grant(p!); emit({ type: 'mods' }) }
+    const l = (getSettings().plugins ?? []).filter((q) => q !== x); setSettings({ plugins: on ? [...l, x] : l }) }))
   handle('plugins.remove', told(plugins.remove))
-  handle('plugins.ready', plugins.ready); handle('plugins.add', plugins.add)
+  handle('plugins.stuck', () => { const was = stuck; stuck = false; return was })
+  handle('plugins.ready', plugins.ready); handle('plugins.add', (x: string) => { const p = plugins.add(x); emit({ type: 'mods' }); return p })
+  const onMod = (x: string) => { const p = plugins.list().find((q) => q.id === x); if (!p || !(getSettings().plugins ?? []).includes(x)) throw new Error('Bu mod kapalı ya da kaldırılmış.'); if (p.pending) throw new Error('Modun yeni izinlerini Ayarlar > Modlar bölümünden onayla'); return p }
+  handle('plugins.get', (x: string) => { onMod(x); return plugins.get(x) }); handle('plugins.set', (x: string, v: unknown) => { onMod(x); plugins.set(x, v) }); handle('plugins.back', (x: string) => { const p = plugins.back(x); emit({ type: 'mods' }); return p })
+  handle('plugins.ask', (x: string, t: string) => { const p = onMod(x); if (!p.permissions.includes('ai.ask')) throw new Error('İzin yok: ai.ask'); return chats.answer(`mod:${x}`, p.name.replace(/[\\/:*?"<>|]/g, ' ').trim() || x, t) })
+  handle('plugins.fetch', (x: string, url: string, o?: object) => { const p = onMod(x); if (!p.permissions.includes('internet')) throw new Error('İzin yok: net.fetch'); return fetchFor(p.sites, url, o) })
+  // Komut izni yalnız sorma hakkı verir: her farklı komut tam metniyle, programın değil sistemin penceresinde sorulur.
+  const cmdOk = new Set<string>(), cmdNo = new Map<string, number>(); let asking = false
+  handle('plugins.run', async (x: string, raw: string) => {
+    const p = onMod(x), cmd = String(raw ?? '').trim(), k = `${x}\n${p.rev}\n${getSettings().vault}\n${cmd}`; if (!p.permissions.includes('komut')) throw new Error('İzin yok: run')
+    if (!cmd || cmd.length > 1500 || /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(cmd)) throw new Error('Komut tek satır ve en çok 1500 karakter olmalı')
+    if (!cmdOk.has(k)) {
+      if ((cmdNo.get(x) ?? 0) >= 3) throw new Error('Bu modun komutları program yeniden açılana kadar reddediliyor'); if (asking) throw new Error('Önceki komut sorusu cevap bekliyor')
+      asking = true; try {
+        const r = await dialog.showMessageBox(win!, { type: 'warning', buttons: ['Bir kez çalıştır', 'Çalıştır, bu oturumda bir daha sorma', 'Reddet'], defaultId: 2, cancelId: 2, noLink: true, title: 'Mod komut çalıştırmak istiyor', message: `${p.name} şu komutu çalıştırmak istiyor`, detail: `${cmd}\n\nKlasör: ${getSettings().vault}` })
+        if (r.response === 2) { cmdNo.set(x, (cmdNo.get(x) ?? 0) + 1); throw new Error('Kullanıcı izin vermedi') } if (onMod(x).rev !== p.rev) throw new Error('Mod bu sırada değişti, komut çalıştırılmadı'); if (r.response === 1) cmdOk.add(k)
+      } finally { asking = false }
+    }
+    const r = await steps.run(getSettings().vault, cmd, '', 120e3).done; if (r.late) throw new Error('Komut iki dakikada bitmedi, durduruldu'); return { code: r.code, text: r.out }
+  })
+  handle('plugins.share', async (x: string) => { const t = plugins.pack(x), f = (await dialog.showSaveDialog(win!, { title: 'Modu kaydet', defaultPath: `${x}.tlkmod`, filters: [{ name: 'TLK Studio modu', extensions: ['tlkmod'] }] })).filePath; if (!f) return null; writeFileSync(f, t); return f })
+  handle('plugins.open', async () => {
+    const f = (await dialog.showOpenDialog(win!, { title: 'Mod dosyası seç', properties: ['openFile'], filters: [{ name: 'TLK Studio modu', extensions: ['tlkmod'] }] })).filePaths[0]; if (!f) return null
+    if (statSync(f).size > 45e6) throw new Error('Mod çok büyük'); const d = plugins.unpack(readFileSync(f, 'utf8')); try { return await bringMod(d) } finally { rmSync(d, { recursive: true, force: true }) }
+  })
   handle('usage.memory', () => usage.memory(alive)); handle('usage.rest', chats.quit)
   handle('plugins.sample', plugins.sample)
   handle('remote.get', remote.state)
   handle('remote.toggle', remote.toggle)
   handle('remote.renew', remote.renew); handle('remote.unpair', remote.unpair)
   handle('openWindow', (p: string) => { if (!/^https?:/.test(p) && !p.startsWith('eklenti:') && p !== 'gun:') vault.abs(p); createWindow(p) })
-  handle('restart', () => { if (chats.working().length) throw new Error('Önce çalışan ajanları durdur'); app.relaunch(); app.quit() })
+  handle('restart', () => { if (chats.working().length) throw new Error('Önce çalışan yapay zekâları durdur'); app.relaunch(); app.quit() })
   handle('voice.state', voice.state); handle('voice.install', voice.install); handle('voice.cancel', voice.cancel); handle('voice.remove', voice.remove); handle('voice.warm', async () => { await voice.warm() }); handle('voice.hear', voice.hear)
   handle('term.kill', terms.kill)
   ipcMain.on('term.write', (e, i, d) => isOurs(e.senderFrame) && terms.write(i, d))
@@ -309,6 +345,7 @@ const wire = () => {
   handle('servers.found', servers.found)
   handle('servers.adopt', told((n: string, f: string) => { servers.adopt(n, f); chats.renew() }))
   handle('card.get', vault.cardGet); handle('card.set', vault.cardSet); handle('card.emit', flows.emitFrom); handle('card.fresh', fresh.info); handle('card.allow', fresh.allow); handle('card.forbid', fresh.forbid); handle('card.refresh', fresh.refresh); fresh.watch()
+  handle('card.ask', async (p: string, t: string) => { await vault.read(p); if (!p.endsWith('.html')) throw new Error('Yol .html ile bitmeli'); if (!(getSettings().cards ?? []).includes(p)) throw new Error('İzin verilmedi'); return chats.answer(p, baseOf(p), t) })
   handle('card.send', async (p: string, t: string) => { const h = await chats.helper(); void chats.send(h, `[${baseOf(p)} kartından] ${t}`); return h })
   handle('workspace.export', async () => { const f = (await dialog.showSaveDialog(win!, { title: 'Çalışma alanını kaydet', defaultPath: `TLK-Studio-${new Date().toISOString().slice(0, 10)}.tlkstudio`, filters: [{ name: 'TLK Studio çalışma alanı', extensions: ['tlkstudio'] }] })).filePath; if (!f) return null; await exportAll(f); return f })
   handle('workspace.import', async () => { const f = (await dialog.showOpenDialog(win!, { title: 'Çalışma alanı seç', properties: ['openFile'], filters: [{ name: 'TLK Studio çalışma alanı', extensions: ['tlkstudio', 'atolye'] }] })).filePaths[0]; return f ? importAll(f) : null })
@@ -394,14 +431,14 @@ if (only) {
   void app.whenReady().then(async () => {
     nativeTheme.themeSource = getSettings().theme
     if (process.platform !== 'win32') await freshPath()
-    session.defaultSession.setPermissionRequestHandler((w, p, cb, d) => cb((p === 'fullscreen' || (p === 'media' && 'mediaTypes' in d && d.mediaTypes?.join() === 'audio')) && d.isMainFrame && [...wins].some((x) => !x.isDestroyed() && x.webContents === w)))
+    session.defaultSession.setPermissionRequestHandler((w, p, cb, d) => cb(((p === 'pointerLock' || p === 'fullscreen') && d.requestingUrl.startsWith('kart:')) || (p === 'fullscreen' || (p === 'media' && 'mediaTypes' in d && d.mediaTypes?.join() === 'audio')) && d.isMainFrame && [...wins].some((x) => !x.isDestroyed() && x.webContents === w)))
     session.fromPartition('persist:web').setPermissionRequestHandler((_w, p, cb) => cb(p === 'fullscreen'))
     // Kasa takılı olmayan bir diskteyse program kapanmaz: yeniden denenir ya da başka klasör seçilir.
     for (;;) try { mkdirSync(getSettings().vault, { recursive: true }); vault.openVault(); await vault.seed(); break } catch (e) {
-      note(`kasa açılamadı ${e}`); if (process.env.ATOLYE_GIZLI) throw e
+      note(`Kasa açılamadı ${e}`); if (process.env.ATOLYE_GIZLI) throw e
       const r = dialog.showMessageBoxSync({ type: 'warning', title: 'TLK Studio', message: 'Kasa klasörü açılamadı.', detail: `${getSettings().vault}\n\nHarici diskteyse diski takıp yeniden dene. Dosyaların silinmedi.`, buttons: ['Yeniden dene', 'Başka klasör seç…', 'Kapat'], defaultId: 0, cancelId: 2 })
       if (r === 2) return app.exit(0)
-      if (r === 1) { const t = dialog.showOpenDialogSync({ title: 'Kasa klasörünü seç', properties: ['openDirectory', 'createDirectory'] })?.[0]; if (t) setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {} }) }
+      if (r === 1) { const t = dialog.showOpenDialogSync({ title: 'Kasa klasörünü seç', properties: ['openDirectory', 'createDirectory'] })?.[0]; if (t) setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {}, cards: [] }) }
     }
     if (granted.first()) await adopt()
     files(); wire(); waits(); notices(); createWindow(); remote.boot(); apply(getSettings()); await control.boot()

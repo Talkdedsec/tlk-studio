@@ -12,7 +12,7 @@ test('izin: site başına bir kez, kullanıcının tarayıcısında her yetkide 
   expect(b.asks(w('full'), 'benim', 'https://a.com/', false)).toContain('açık hesaplarınla'); b.grant(w('full'), 'benim', 'https://a.com/x'); expect(b.asks(w('full'), 'benim', 'https://a.com/y', true)).toBe(false); expect(b.asks(w('full'), 'benim', 'https://b.com/', false)).toContain('b.com'); expect(b.asks(w('full', 'baska.chat'), 'benim', 'https://a.com/', false)).toContain('a.com')
   b.moved('full.chat', 'K/full.chat'); expect(b.asks(w('full', 'K/full.chat'), 'benim', 'https://a.com/', true)).toBe(false)
   await expect(b.gate('web_ac', { adres: 'file:///c:/x' }, w('full'))).rejects.toThrow('http'); await expect(b.gate('web_tikla', { no: 1 }, w('full'))).rejects.toThrow('web_ac')
-  set.webMine = false; await expect(b.gate('web_ac', { adres: 'https://a.com', nerede: 'benim' }, w('full'))).rejects.toThrow('açmadı'); set.webMine = true
+  set.webMine = false; await expect(b.gate('web_ac', { adres: 'https://a.com', nerede: 'benim' }, w('full'))).rejects.toThrow('izni vermedi'); set.webMine = true
   expect(b.isLocal('http://localhost.kotu.com/')).toBe(false); expect(b.isLocal('http://127.0.0.1:5173')).toBe(true)
 })
 // Gerçek tarayıcı ister: ATOLYE_TARAYICI=<uzaktan hata ayıklaması açık profil klasörü>

@@ -12,7 +12,7 @@ export const place = (cwd: string): Place => {
 export const explain = (p: Place, err: string): string => {
   const e = err.trim(), last = e.split('\n').at(-1)?.trim() ?? ''; if (!p.host || !e) return e
   if (/host key verification failed/i.test(e)) return `Sunucunun kimliği henüz onaylanmamış. Bir terminalde ssh ${p.host} yazıp anahtarını onayla, sonra yeniden dene.`
-  if (/permission denied/i.test(e) && /publickey|password|keyboard/i.test(e)) return `${p.host} girişi kabul etmedi. Bu bilgisayardan ssh anahtarıyla, şifre sormadan girilebilmeli.`
+  if (/permission denied/i.test(e) && /publickey|password|keyboard/i.test(e)) return `${p.host} girişi kabul etmedi. Bu bilgisayardan SSH anahtarıyla, şifre sorulmadan girilebilmeli.`
   if (/connection refused|timed out|could not resolve|no route to host|network is unreachable|connection (closed|reset)/i.test(e)) return `Sunucuya bağlanılamadı: ${last}`
   if (/cd: .*(no such file|not a directory)/i.test(e)) return `Sunucuda bu klasör yok: ${p.path}`
   const no = /(?:exec|line \d+|sh|bash|zsh): (?:command not found: )?([\w.-]+): (?:command )?not found|command not found: ([\w.-]+)/i.exec(e); if (no) return `Sunucuda ${no[1] ?? no[2]} kurulu değil`

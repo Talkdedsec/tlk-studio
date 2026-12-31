@@ -7,6 +7,7 @@ import { once } from 'events'
 import type { NewVersion } from '@shared/types'
 import { emit } from './bus'
 import * as chats from './chats'
+import { PORTABLE } from './portable'
 // Kendi kendine güncelleme: dosya yalnız projenin GitHub sayfasından iner, GitHub'ın bildirdiği sağlamayla karşılaştırılır.
 const HOME = 'https://github.com/Talkdedsec/tlk-studio/'
 /** Deneme betiği kendi örnek sürüm sayfasını verir; yalnız gizli deneme açılışında ve bu bilgisayardaki adresle geçer. */
@@ -19,7 +20,7 @@ export const fileFor = (v: string, o: { platform: string; arch: string; appimage
 const bundle = () => { const b = app.getPath('exe').split('/Contents/MacOS/')[0]; return b.endsWith('.app') ? b : '' }
 const writable = (d: string) => { try { accessSync(d, constants.W_OK); return true } catch { return false } }
 /** Program kendi yerine yazabiliyor mu? */
-const place = () => (!app.isPackaged ? false : process.platform === 'win32' ? true : process.platform === 'darwin' ? !!bundle() && !bundle().includes('/AppTranslocation/') && writable(dirname(bundle())) : !!process.env.APPIMAGE && writable(dirname(process.env.APPIMAGE)))
+const place = () => (!app.isPackaged || PORTABLE ? false : process.platform === 'win32' ? true : process.platform === 'darwin' ? !!bundle() && !bundle().includes('/AppTranslocation/') && writable(dirname(bundle())) : !!process.env.APPIMAGE && writable(dirname(process.env.APPIMAGE)))
 let ready: { v: string; a: Asset } | null = null
 export const check = async (): Promise<NewVersion> => {
   const now = app.getVersion(), r = await net.fetch(FEED, { headers: { accept: 'application/vnd.github+json' } }); ready = null
@@ -40,14 +41,14 @@ let stopper: AbortController | null = null
 export const cancel = () => stopper?.abort()
 const bring = async (a: Asset) => {
   mkdirSync(dir(), { recursive: true }); const to = join(dir(), a.name); if (existsSync(to) && (await shaOf(to)) === a.sha) return to
-  stopper = new AbortController(); const tmp = to + '.iniyor', out = createWriteStream(tmp)
+  stopper = new AbortController(); const tmp = to + '.iniyor', out = createWriteStream(tmp); let bad: Error | undefined; const stop = stopper; out.on('error', (e) => { bad = e; stop.abort() })
   try {
     const r = await net.fetch(a.url, { signal: stopper.signal }); if (!r.ok || !r.body) throw new Error(`İndirilemedi (${r.status})`)
     const rd = r.body.getReader(), h = createHash('sha256'); let n = 0, told = 0
-    for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > a.size) throw new Error('İnen dosya beklenenden büyük'); h.update(value); if (!out.write(value)) await once(out, 'drain'); if (Date.now() - told > 250) { told = Date.now(); emit({ type: 'update', got: n, size: a.size }) } }
+    for (;;) { const { done, value } = await rd.read(); if (bad) throw bad; if (done) break; n += value.length; if (n > a.size) throw new Error('İnen dosya beklenenden büyük'); h.update(value); if (!out.write(value)) await once(out, 'drain'); if (Date.now() - told > 250) { told = Date.now(); emit({ type: 'update', got: n, size: a.size }) } }
     out.end(); await once(out, 'finish'); if (h.digest('hex') !== a.sha) throw new Error('İnen dosya sağlam değil, kurulmadı. Yeniden dene')
     await fs.rename(tmp, to); return to
-  } catch (e) { out.destroy(); rmSync(tmp, { force: true }); if (stopper.signal.aborted) throw new Error('İndirme durduruldu'); throw e } finally { stopper = null }
+  } catch (e) { out.destroy(); rmSync(tmp, { force: true }); if (bad) throw bad; if (stopper.signal.aborted) throw new Error('İndirme durduruldu'); throw e } finally { stopper = null }
 }
 const run = (c: string, a: string[]) => new Promise<string>((ok, no) => execFile(c, a, { timeout: 180000 }, (e, o, x) => (e ? no(new Error(String(x).trim().split('\n')[0] || e.message)) : ok(String(o)))))
 const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
@@ -55,8 +56,8 @@ const away = (c: string, a: string[]) => new Promise<void>((ok, no) => { const p
 let going = false
 /** İndirir, denetler, kurar ve programı yeniden açar. */
 export const install = async () => {
-  if (going) throw new Error('Güncelleme sürüyor'); if (!ready) throw new Error('Önce güncelleme denetle')
-  const idle = () => { if (chats.working().length) throw new Error('Önce çalışan sohbetlerin bitmesini bekle ya da durdur') }; idle(); going = true
+  if (going) throw new Error('Güncelleme sürüyor'); if (!ready) throw new Error('Önce güncellemeleri denetle')
+  const idle = () => { if (chats.working().length) throw new Error('Önce çalışan sohbetlerin bitmesini bekle ya da onları durdur') }; idle(); going = true
   try {
     const { a } = ready, f = await bring(a); idle(); emit({ type: 'update', got: a.size, size: a.size })
     if (process.platform === 'win32') {

@@ -2,9 +2,10 @@ import { app } from 'electron'
 import { join } from 'path'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import type { Settings } from '@shared/types'
+import { BESIDE, pack, unpack } from './portable'
 const file = () => join(app.getPath('userData'), 'settings.json')
 // Eski adla açılmış belge klasörü varsa o kullanılır.
-const home = () => { const d = app.getPath('documents'), old = join(d, 'Atölye'); return existsSync(old) ? old : join(d, 'TLK Studio') }
+const home = () => { if (BESIDE) return join(BESIDE, 'Vault'); const d = app.getPath('documents'), old = join(d, 'Atölye'); return existsSync(old) ? old : join(d, 'TLK Studio') }
 let cur: Settings | null = null
 export const getSettings = (): Settings => {
   if (cur) return cur
@@ -13,13 +14,14 @@ export const getSettings = (): Settings => {
     provider: 'claude', permission: 'edits', models: {}, instructions: '', notify: true, sidebar: 250, tabs: [], views: {}
   }
   try { cur = { ...base, ...JSON.parse(readFileSync(file(), 'utf8')) } } catch { cur = base }
+  cur!.vault = unpack(cur!.vault)
   if (process.env.ATOLYE_VAULT) cur!.vault = process.env.ATOLYE_VAULT
   return cur!
 }
 export const setSettings = (p: Partial<Settings>) => {
   cur = { ...getSettings(), ...p }
   mkdirSync(app.getPath('userData'), { recursive: true })
-  writeFileSync(file() + '.tmp', JSON.stringify(cur, null, 2))
+  writeFileSync(file() + '.tmp', JSON.stringify({ ...cur, vault: pack(cur.vault) }, null, 2))
   renameSync(file() + '.tmp', file())
   return cur
 }

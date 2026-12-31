@@ -96,7 +96,7 @@ export class Rpc {
       this.wait.delete(m.id)
       m.error ? w.no(new Error(m.error.message ?? 'Bilinmeyen hata')) : w.ok(m.result)
     })
-    const end = () => { for (const w of this.wait.values()) w.no(new Error('Ajan programı kapandı')); this.wait.clear() }
+    const end = () => { for (const w of this.wait.values()) w.no(new Error('Yapay zekâ programı kapandı')); this.wait.clear() }
     child.on('exit', end); child.on('error', end)
   }
   private put(o: object) { if (this.child.stdin.writable) this.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n') }

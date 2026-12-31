@@ -4,10 +4,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { X } from './icons'
 import type { SearchHit, TrashItem } from '@shared/types'
 import { baseOf, dirOf, fold } from '@shared/canvas'
-import { api, askColor, attempt, dirOfActive, flat, here, make, openTab, prefsAt, refresh, reveal, toast, useS } from './store'
+import { api, askColor, attempt, dirOfActive, flat, here, make, openTab, prefsAt, refresh, reveal, toast, useS, wish } from './store'
 import { iconOf } from './Sidebar'
 import { DiffText, openPath } from './Files'
 import { COLORS } from './Canvas'
+import { modRows } from './Mods'
 
 export const Menu = () => {
   const m = useS((s) => s.menu), ref = useRef<HTMLDivElement>(null), [p, setP] = useState({ x: 0, y: 0 }), close = () => useS.setState({ menu: null })
@@ -49,14 +50,15 @@ export const Palette = () => {
   const close = () => useS.setState({ palette: false })
   const rows = useMemo(() => {
     const w = fold(q).split(/\s+/).filter(Boolean), ok = (s: string) => w.every((x) => fold(s).includes(x)), d = dirOfActive(), go = (p?: string) => { if (p) openTab(p) }
-    const cmd = [['Yeni sohbet', () => void make(d, 'chat').then(go)], ['Yeni not', () => void make(d, 'md').then(go)], ['Yeni tuval', () => void make(d, 'canvas').then(go)], ['Yeni çizim', () => void make(d, 'sketch').then(go)], ['Telefondan kontrol', () => prefsAt('remote')], ['Kullanım istatistiği', () => prefsAt('usage')], ['Kısayollar', () => prefsAt('keys')], ['Beceriler', () => prefsAt('skills')], ['Yardımcıya sor', () => useS.setState({ dock: true, dockKind: 'helper' })], ['Dosyalar', () => useS.setState({ dock: true, dockKind: 'files' })], ['Yeni görev panosu', () => void make(d, 'pano').then(go)], ['Yeni yan yana yarış', () => void make(d, 'yaris').then(go)], ['Gün özeti', () => openTab('gun:')], ['Yeni odak', () => void make(d, 'focus').then(go)], ['Ayarlar', () => useS.setState({ prefs: true })], ['Terminal ve tarayıcıyı göster veya gizle', () => useS.setState((s) => ({ dock: !s.dock }))], ['Kenar çubuğunu göster veya gizle', () => useS.setState((s) => ({ side: !s.side }))]] as [string, () => void][]
+    const cmd = [['Bir şey yaptır…', () => wish(d)], ['Yeni sohbet', () => void make(d, 'chat').then(go)], ['Yeni not', () => void make(d, 'md').then(go)], ['Yeni tuval', () => void make(d, 'canvas').then(go)], ['Yeni çizim', () => void make(d, 'sketch').then(go)], ['Telefondan kontrol', () => prefsAt('remote')], ['Kullanım istatistiği', () => prefsAt('usage')], ['Kısayollar', () => prefsAt('keys')], ['Beceriler', () => prefsAt('skills')], ['Yardımcıya sor', () => useS.setState({ dock: true, dockKind: 'helper' })], ['Dosyalar', () => useS.setState({ dock: true, dockKind: 'files' })], ['Yeni görev panosu', () => void make(d, 'pano').then(go)], ['Yeni yarış', () => void make(d, 'yaris').then(go)], ['Gün özeti', () => openTab('gun:')], ['Yeni odak', () => void make(d, 'focus').then(go)], ['Ayarlar', () => useS.setState({ prefs: true })], ['Terminal ve tarayıcıyı göster veya gizle', () => useS.setState((s) => ({ dock: !s.dock }))], ['Kenar çubuğunu göster veya gizle', () => useS.setState((s) => ({ side: !s.side }))]] as [string, () => void][]
     return [
       ...flat(tree).filter((e) => !e.dir && ok(e.path)).slice(0, 12).map((e) => ({ k: e.path, label: baseOf(e.path), sub: dirOf(e.path), I: iconOf(e.path), run: () => reveal(e.path) })),
       ...cmd.filter(([l]) => ok(l)).map(([l, run]) => ({ k: l, label: l, sub: 'komut', I: null, run })),
+      ...modRows().filter((r) => ok(r.label + ' ' + r.sub)).map((r) => ({ ...r, I: null })),
       ...(q ? trash.filter((t) => ok(t.path)).slice(0, 5).map((t) => ({ k: t.id, label: `Geri getir: ${baseOf(t.path)}`, sub: 'çöp', I: null, run: () => void attempt(api.vault.restore(t.id)).then((p) => { void refresh(); if (p) openTab(p) }) })) : []),
       ...(hits ?? []).map((h, n) => ({ k: 'h' + n, label: h.text, sub: h.kind === 'file' ? `${h.path.split(/[\\/]/).slice(-2).join('/')}:${h.line}` : baseOf(h.path), I: h.kind === 'file' ? null : iconOf(h.path), run: () => { if (h.kind === 'file') { const d = flat(tree).find((e) => e.link && h.path.toLowerCase().startsWith(e.link.toLowerCase())); void openPath(d ? d.path + '/x' : here(), `${h.path}:${h.line}`) } else { if (h.msg) useS.setState({ spot: { path: h.path, msg: h.msg } }); reveal(h.path) } } }))
     ]
-  }, [q, tree, trash, hits])
+  }, [q, tree, trash, hits, on])
   if (!on) return null
   const deep = () => { setBusy(true); void attempt(api.vault.search(q)).then((h) => { setHits(h ?? []); setBusy(false) }) }
   return <div className="veil top" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><div role="dialog" aria-modal="true" aria-label="Ara" className="palette"><input autoFocus placeholder="Dosya, sohbet veya komut ara" value={q} onChange={(e) => { setQ(e.target.value); setI(0); setHits(null) }} onKeyDown={(e) => {
@@ -70,7 +72,7 @@ export const Palette = () => {
 export const Sure = () => {
   const a = useS((s) => s.sure); if (!a) return null
   const close = () => useS.setState({ sure: null })
-  return <div className="veil" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }} onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><div role="dialog" aria-modal="true" className="dialog"><b>{a.title}</b>{a.detail && <p className="keep">{a.detail}</p>}<div className="row"><span className="grow" /><button autoFocus onClick={close}>Vazgeç</button><button className="pri" onClick={() => { close(); a.run() }}>{a.ok}</button></div></div></div>
+  return <div className="veil hard" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }} onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><div role="dialog" aria-modal="true" className="dialog"><b>{a.title}</b>{a.detail && <p className="keep">{a.detail}</p>}<div className="row"><span className="grow" /><button autoFocus onClick={close}>Vazgeç</button><button className="pri" onClick={() => { close(); a.run() }}>{a.ok}</button></div></div></div>
 }
 export const Zoom = () => {
   const z = useS((s) => s.zoom), l = useS((s) => s.zooms), n = z ? l.indexOf(z) : -1, go = (d: number) => useS.setState({ zoom: l[(n + d + l.length) % l.length] })

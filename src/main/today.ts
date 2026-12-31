@@ -5,7 +5,7 @@ import * as chats from './chats'
 import * as usage from './usage'
 // Günün özeti eldeki kayıtlardan çıkar; yapay zekâya sorulmaz, hak harcamaz.
 export const get = async (want?: string): Promise<DaySum> => {
-  const now = usage.day(Date.now()), day = /^\d{4}-\d\d-\d\d$/.test(want ?? '') ? want! : now, from = new Date(`${day}T00:00`).getTime(); if (!Number.isFinite(from)) throw new Error('Gün YYYY-AA-GG biçiminde olmalı')
+  const now = usage.day(Date.now()), day = /^\d{4}-\d\d-\d\d$/.test(want ?? '') ? want! : now, from = new Date(`${day}T00:00`).getTime(); if (!Number.isFinite(from)) throw new Error('Tarih YYYY-AA-GG biçiminde olmalı')
   const out: DaySum = { day, by: usage.dayBy(day), chats: [], open: [] }
   for (const c of await chats.since(from)) {
     if (c.doc.role === 'yardimci' && !c.doc.messages.length) continue
@@ -19,6 +19,6 @@ export const get = async (want?: string): Promise<DaySum> => {
     if (why) out.open.push({ path: c.path, why })
   }
   out.chats.sort((a, b) => b.ts - a.ts)
-  if (day === now) for (const t of await board.open()) if (!out.open.some((o) => o.path === t.chat)) out.open.push({ path: t.board, title: t.title, why: 'Panoda yapılıyor sütununda' })
+  if (day === now) for (const t of await board.open()) if (!out.open.some((o) => o.path === t.chat)) out.open.push({ path: t.board, title: t.title, why: 'Panoda “Yapılıyor” sütununda' })
   return out
 }

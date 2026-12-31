@@ -30,7 +30,7 @@ export const abs = (p: string) => {
   const within = (b: string, f: string) => f === b || f.startsWith(b.endsWith(sep) ? b : b + sep)
   if (!within(resolve(root()), full)) throw new Error('Kasa dışına çıkılamaz')
   let up = full
-  while (!existsSync(up)) { const over = dirname(up); if (over === up) throw new Error('Kasa klasörüne ulaşılamıyor. Diski takılı mı?'); up = over }
+  while (!existsSync(up)) { const over = dirname(up); if (over === up) throw new Error('Kasa klasörüne ulaşılamıyor. Kasanın bulunduğu disk takılı mı?'); up = over }
   if (!within(realpathSync(root()), realpathSync(up))) throw new Error('Kasa dışına çıkılamaz')
   return full
 }
@@ -38,7 +38,7 @@ const rel = (f: string) => relative(root(), f).split(sep).join('/')
 /** Aynı dosyanın tek yazılışı: `Is//a`, `./Is/a` ve `is/A` hep diskteki adına döner. Yoksa iki kopya açılır, biri ötekini ezer. */
 export const canon = (p: string) => {
   let up = abs(p); const tail: string[] = []
-  while (!existsSync(up)) { const over = dirname(up); if (over === up) throw new Error('Kasa klasörüne ulaşılamıyor. Diski takılı mı?'); tail.unshift(basename(up)); up = over }
+  while (!existsSync(up)) { const over = dirname(up); if (over === up) throw new Error('Kasa klasörüne ulaşılamıyor. Kasanın bulunduğu disk takılı mı?'); tail.unshift(basename(up)); up = over }
   return [relative(realpathSync.native(root()), realpathSync.native(up)).split(sep).join('/'), ...tail].filter(Boolean).join('/')
 }
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i

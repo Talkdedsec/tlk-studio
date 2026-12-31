@@ -45,7 +45,7 @@ const get = async (path: string): Promise<Live> => {
   if (last?.role === 'assistant' && !last.end) { last.end = last.ts; last.error = 'TLK Studio kapanınca yarıda kaldı' }
   const queue = Array.isArray(doc.queue) ? doc.queue : []; delete doc.queue
   const l: Live = { s: { path, doc, status: 'idle', ...rest.get(path), asks: [], queue, cwd: where(path, doc) }, fresh: true, used: Date.now(), dirty: new Set() }
-  live.set(path, l); if (narrowed) { doc.messages.push(note('İzin “Önce sor”a indi: sohbet dosyası program dışında değişmiş')); save(l) } return l
+  live.set(path, l); if (narrowed) { doc.messages.push(note('Sohbet dosyası program dışında değiştiği için yetki “Önce sor” yapıldı')); save(l) } return l
 }
 export const open = async (path: string) => (await get(path)).s
 /** Pencereye son iletiler gider; eskisi istenince gelir. Uzun sohbet açılışı ve belleği şişirmez. */
@@ -106,7 +106,7 @@ const event = (l: Live, a: () => Agent | undefined, e: AgentEvent) => {
     case 'context': l.s.context = { used: e.used < 0 ? l.s.context?.used ?? 0 : e.used, size: e.size ?? l.s.context?.size }; push(l, { meta: { context: l.s.context } }); break
     case 'limit': l.resets = e.resets; break
     case 'done': void finish(l, e.error, e.tokens); break
-    case 'exit': drop(l); if (e.left?.length) l.s.queue.unshift(...e.left.map((text) => ({ id: id(), text }))); if (l.cur) void finish(l, e.error ?? 'Ajan programı kapandı'); break
+    case 'exit': drop(l); if (e.left?.length) l.s.queue.unshift(...e.left.map((text) => ({ id: id(), text }))); if (l.cur) void finish(l, e.error ?? 'Yapay zekâ programı kapandı'); break
   }
 }
 const LIMIT = /(usage|rate|session|weekly|hourly|5-hour)[ -]?limit|limit (reached|exceeded)|hit your .*limit|quota|insufficient_quota|too many requests|\b429\b/i
@@ -296,9 +296,9 @@ export const decide = async (path: string, ask: string, d: Decision) => {
 export const set = async (path: string, p: Partial<ChatDoc>) => {
   const l = await get(path), d = l.s.doc
   const ok = Object.fromEntries(Object.entries(p).filter(([k]) => ['provider', 'model', 'effort', 'permission', 'cwd', 'dirs', 'instructions', 'icon', 'useAcct'].includes(k)))
-  if (on(l) && ('provider' in ok || 'cwd' in ok || 'dirs' in ok)) throw new Error('Ajan çalışırken değiştirilemez')
+  if (on(l) && ('provider' in ok || 'cwd' in ok || 'dirs' in ok)) throw new Error('Yapay zekâ çalışırken değiştirilemez')
   if (ok.provider && ok.provider !== d.provider) { Object.assign(ok, { useAcct: undefined, model: getSettings().models[ok.provider as ChatDoc["provider"]], effort: undefined }); const to = ok.provider as ChatDoc['provider']; if (!d.messages.some((m) => m.id === d.marks?.[to])) delete d.sessions[to]; d.carry = d.messages.length > 0 && !(d.sessions[to] && d.messages.at(-1)?.id === d.marks?.[to]) }
-  if ('cwd' in ok && d.copy) throw new Error('Önce kendi kopyada çalışmayı bitir')
+  if ('cwd' in ok && d.copy) throw new Error('Önce ayrı kopyadaki çalışmayı bitir')
   if ('cwd' in ok) { d.sessions = {}; d.carry = d.messages.length > 0 }
   if (ok.cwd) place(ok.cwd as string)
   if ('dirs' in ok) {
@@ -313,13 +313,13 @@ export const set = async (path: string, p: Partial<ChatDoc>) => {
 }
 const note = (text: string): Message => ({ id: id(), role: 'note', ts: Date.now(), parts: [{ t: 'text', text }] })
 export const clear = async (path: string) => {
-  const l = await get(path); if (on(l)) throw new Error('Önce ajanı durdur')
+  const l = await get(path); if (on(l)) throw new Error('Önce yapay zekâyı durdur')
   drop(l); const back = l.s.doc.sessions; l.s.doc.sessions = {}; l.s.doc.carry = false; l.s.context = undefined
   const n: Message = { ...note('Temizlendi · yeni konuşma'), ...(talkOf(l.s.doc.messages).some((m) => m.role !== 'note') ? { back } : {}) }; l.s.doc.messages.push(n); push(l, { messages: [n], meta: { context: undefined } }); save(l, true); status(l, 'idle')
 }
 /** Temizlenmiş konuşmaya döner: oturumu duruyorsa oradan, durmuyorsa konuşma metniyle sürer. */
 export const back = async (path: string, nid: string) => {
-  const l = await get(path), d = l.s.doc, n = d.messages.find((m) => m.id === nid); if (on(l)) throw new Error('Önce ajanı durdur'); if (!n?.back) throw new Error('Bu konuşma bulunamadı')
+  const l = await get(path), d = l.s.doc, n = d.messages.find((m) => m.id === nid); if (on(l)) throw new Error('Önce yapay zekâyı durdur'); if (!n?.back) throw new Error('Bu konuşma bulunamadı')
   drop(l); if (talkOf(d.messages).some((m) => m.role !== 'note')) { const w: Message = { ...note('Temizlendi · öteki konuşma burada kaldı'), back: d.sessions }; d.messages.push(w); push(l, { messages: [w] }) }
   d.sessions = { ...n.back }; d.carry = !d.sessions[d.provider]; d.summary = undefined; l.s.context = undefined
   const r: Message = { ...note('Önceki konuşmaya dönüldü'), ret: nid }; d.messages.push(r); push(l, { messages: [r], doc: { carry: d.carry }, meta: { context: undefined } }); save(l, true); status(l, 'idle')
@@ -331,12 +331,31 @@ export const laterNow = async (path: string, lid: string) => { const l = await g
 export const tab = async (path: string) => {
   const note = path.endsWith('.md'); if (!note && !path.endsWith('.html')) throw new Error('Yalnız not, kart ve sekmelerde çalışır'); await vault.read(path)
   const dir = dirOf(path), name = `${baseOf(path)} ${note ? 'notu' : 'sekmesi'}`, p = (dir ? dir + '/' : '') + name + '.chat'; if (existsSync(vault.abs(p))) return p
-  const s = getSettings(); return vault.create(dir, name, '.chat', JSON.stringify(newDoc({ cwd: dirname(vault.abs(path)), permission: s.permission === 'read' ? 'ask' : s.permission, instructions: note ? `Bu sohbet “${baseOf(path)}.md” notunun yanında açık. Kullanıcı notla ilgili konuşuyor: önce dosyayı oku, isteneni doğrudan dosyada düzenle; kaydettiğin an not ekranda yenilenir. İstenmeyen bölümlere dokunma. Cevabın bir iki cümle olsun.` : `Tek işin bu klasördeki “${baseOf(path)}.html” dosyasını geliştirmek: o dosya TLK Studio'da tam sayfa bir sekme olarak açık. Kullanıcı ne isterse dosyayı düzenle; kaydettiğin an sekme yenilenir. İçinde <!-- atolye:bos --> varsa sekme boştur, sayfayı baştan yaz ve o satırı kaldır. Cevabın bir iki cümle olsun.\n${CARD_GUIDE}` }), null, 1))
+  const s = getSettings(); return vault.create(dir, name, '.chat', JSON.stringify(newDoc({ cwd: dirname(vault.abs(path)), permission: s.permission === 'read' ? 'ask' : s.permission, instructions: note ? `Bu sohbet “${baseOf(path)}.md” notunun yanında açık. Kullanıcı notla ilgili konuşuyor: önce dosyayı oku, isteneni doğrudan dosyada düzenle; kaydettiğin an not ekranda yenilenir. İstenmeyen bölümlere dokunma. Cevabın bir iki cümle olsun.` : `İşin bu klasördeki “${baseOf(path)}.html” dosyasını geliştirmek: o dosya TLK Studio'da tam sayfa bir sekme olarak açık. Dosyayı kullanıcının isteğine göre düzenle; kaydettiğin an sekme yenilenir. Yeni kart ya da tuval açma, hep bu dosyayı değiştir. İçinde <!-- atolye:bos --> varsa sekme boştur, sayfayı baştan yaz ve o satırı kaldır. Cevabın bir iki cümle olsun.\n${CARD_GUIDE}` }), null, 1))
+}
+/** Kart ya da mod yapay zekâya sorar. Cevaplar yalnız okuyan ayrı bir sohbette durur; kullanıcı ne sorulduğunu ve ne harcandığını orada görür. */
+const ASKED = 'Sana TLK Studio içindeki bir oyun ya da araç soru soruyor; cevabını bir program okuyacak. Yalnız istenen biçimde, kısa cevap ver. Dosya okuma, araç kullanma, açıklama ekleme.'
+const asking = new Set<string>(), asked = new Map<string, number[]>(), HOURLY = 60
+export const answer = async (of: string, name: string, q: string): Promise<string> => {
+  const t = q.trim().slice(0, 8000); if (!t) throw new Error('Metin boş')
+  if (asking.has(of)) throw new Error('Önceki sorunun cevabı bekleniyor')
+  const now = Date.now(), was = (asked.get(of) ?? []).filter((x) => now - x < 36e5); if (was.length >= HOURLY) throw new Error(`Saatte en çok ${HOURLY} soru sorulabilir`)
+  asking.add(of); asked.set(of, [...was, now])
+  try {
+    const dir = of.endsWith('.html') ? dirOf(of) : '', base = `${name} soruları`, at = (n: number) => (dir ? dir + '/' : '') + base + (n ? ` ${n + 1}` : '') + '.chat'
+    // Aynı adlı başka bir sohbet varsa ona yazılmaz; yalnız bu kaynağın kendi soru sohbeti sürer.
+    let path = ''; for (let n = 0; n < 50 && !path; n++) { const p = at(n); if (!existsSync(vault.abs(p))) path = vault.create(dir, baseOf(p), '.chat', JSON.stringify(newDoc({ permission: 'read', cwd: helperDir(), instructions: ASKED, asker: of }), null, 1)); else if ((await get(p)).s.doc.asker === of) path = p }
+    if (!path || !existsSync(vault.abs(path))) throw new Error('Soru sohbeti açılamadı')
+    const l = await get(path); if (l.s.doc.permission !== 'read') throw new Error(`“${base}” sohbetinin yetkisi değişmiş; Salt okunur yapınca kart yeniden sorabilir`); if (on(l)) throw new Error('Önceki sorunun cevabı bekleniyor')
+    const last = l.s.doc.messages.at(-1)?.id; await send(path, t)
+    for (let i = 0; i < 360; i++) { await new Promise((r) => setTimeout(r, 500)); const s = (await get(path)).s, all = s.doc.messages, m = all.slice(all.findIndex((x) => x.id === last) + 1).find((x) => x.role === 'assistant'); if (on(l)) continue; if (s.status === 'error' || !m) throw new Error(s.status === 'error' ? 'Yapay zekâ cevap veremedi' : 'Cevap gelmedi'); const a = answerOf(m).trim(); if (!a) throw new Error('Cevap gelmedi'); return a.slice(0, 20000) }
+    await stop(path); throw new Error('Cevap üç dakikada gelmedi')
+  } finally { asking.delete(of) }
 }
 /** Konuşmayı özetletir, sonra aynı sohbette özetten sürer. */
 const squeeze = new Set<string>()
 export const compact = async (path: string) => {
-  const l = await get(path); if (on(l)) throw new Error('Önce ajanı durdur'); if (!l.s.doc.messages.length) throw new Error('Özetlenecek konuşma yok')
+  const l = await get(path); if (on(l)) throw new Error('Önce yapay zekâyı durdur'); if (!l.s.doc.messages.length) throw new Error('Özetlenecek konuşma yok')
   squeeze.add(path); await send(path, 'Bu konuşmayı, sıfırdan başlayan biri devam edebilsin diye özetle: amaç, verilen kararlar, yapılanlar, değişen dosyalar, kalan işler. Hiçbir dosyayı değiştirme.')
 }
 whenDone((path, answer, error) => { if (!squeeze.delete(path) || error || !answer) return; void clear(path).then(async () => { const l = await get(path); l.s.doc.summary = answer; l.s.doc.carry = true; push(l, { doc: { carry: true } }); save(l, true) }).catch(() => {}) })
@@ -356,7 +375,7 @@ const undoOf = async (path: string, message: string) => {
 }
 export const revert = async (path: string, message: string, file?: string) => {
   const { l, m, u } = await undoOf(path, message)
-  if (on(l)) throw new Error('Önce ajanı durdur')
+  if (on(l)) throw new Error('Önce yapay zekâyı durdur')
   if (u.shared && !file) throw new Error(`${u.shared.join(', ')} aynı klasörde aynı anda çalıştı. Dosyaları listeden tek tek geri al.`)
   const { kept, back } = await undo.revert(u.cwd ?? l.s.cwd, u, file)
   push(l, { messages: [m] }); save(l, true)
@@ -432,11 +451,11 @@ export const copyDiff = async (path: string) => { const l = await get(path); ret
 export const copy = async (path: string, act: 'start' | 'status' | 'bring' | 'drop' | 'commit', text?: string): Promise<{ files: number; note?: string }> => {
   const l = await get(path), d = l.s.doc
   if (act === 'status') return d.copy ? copies.status(d.copy) : { files: 0 }
-  if (on(l)) throw new Error('Önce ajanı durdur')
+  if (on(l)) throw new Error('Önce yapay zekâyı durdur')
   const settle = () => { drop(l); l.s.cwd = where(path, d); push(l, { doc: { copy: d.copy, cwd: d.cwd, carry: d.carry }, meta: { cwd: l.s.cwd } }); save(l, true) }
   const fresh = () => { d.sessions = {}; d.carry = d.messages.length > 0 }
-  if (act === 'start') { if (d.copy) throw new Error('Bu sohbet zaten kendi kopyasında'); const r = await copies.start(l.s.cwd, baseOf(path)); d.copy = { ...r.copy, cwd: d.cwd }; d.cwd = r.cwd; fresh(); settle(); return { files: 0 } }
-  if (!d.copy) throw new Error('Bu sohbetin kendi kopyası yok')
+  if (act === 'start') { if (d.copy) throw new Error('Bu sohbet zaten ayrı kopyada'); const r = await copies.start(l.s.cwd, baseOf(path)); d.copy = { ...r.copy, cwd: d.cwd }; d.cwd = r.cwd; fresh(); settle(); return { files: 0 } }
+  if (!d.copy) throw new Error('Bu sohbetin ayrı kopyası yok')
   if (act === 'commit') { const n = await copies.commit(d.copy, text?.trim() || baseOf(path)); return { files: n, note: n ? `${n} dosya ${d.copy.branch} dalına işlendi` : 'İşlenecek yeni değişiklik yok' } }
   if (act === 'bring') { const r = await copies.bring(d.copy); d.copy = { ...d.copy, base: r.base }; settle(); return { files: r.files } }
   drop(l); await restCodex(); const note = await copies.drop(d.copy); d.cwd = d.copy.cwd; d.copy = undefined; fresh(); settle(); return { files: 0, note }
@@ -454,7 +473,7 @@ export const since = async (t: number) => { const out: { path: string; doc: Chat
 /** Sohbet dosyaları diskteki haliyle. */
 export const docsAt = async () => { const out: [string, ChatDoc][] = []; for (const { path } of await chatFiles()) try { out.push([path, parse(await vault.read(path))]) } catch { /* bozuk sohbet atlanır */ } return out }
 export const docs = async () => { const out: ChatDoc[] = []; for (const p of (await chatFiles()).map((e) => e.path)) try { out.push(live.get(p)?.s.doc ?? parse(await vault.read(p))) } catch { /* bozuk sohbet atlanır */ } return out }
-export const session = async (path: string) => { const l = await get(path); if (l.cur) throw new Error('Önce ajanı durdur'); drop(l); return { provider: l.s.doc.provider, sid: l.s.doc.sessions[l.s.doc.provider], cwd: l.s.cwd, acct: l.s.doc.acct ?? '' } }
+export const session = async (path: string) => { const l = await get(path); if (l.cur) throw new Error('Önce yapay zekâyı durdur'); drop(l); return { provider: l.s.doc.provider, sid: l.s.doc.sessions[l.s.doc.provider], cwd: l.s.cwd, acct: l.s.doc.acct ?? '' } }
 /** Çalışmayan sohbetin ajanını kapatıp belleğini boşaltır; konuşma kalır. */
 export const quit = (path: string) => { const l = live.get(path); if (!l) return; if (l.cur) throw new Error('Sohbet şu an çalışıyor'); drop(l) }
 export const working = () => [...live.values()].filter((l) => l.cur).map((l) => l.s.path)

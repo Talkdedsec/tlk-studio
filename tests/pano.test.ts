@@ -74,7 +74,7 @@ test('yarış: aynı iş ayrı kopyalarda yapılır, yalnız seçilen ana klasö
   const iki = v.create('Is', 'Yaris 2', '.yaris', '{}'), hep = await Promise.allSettled([r.start(iki, 'bekle', ['claude', 'codex']), r.start(iki, 'bekle', ['claude', 'codex'])]); expect(hep.map((h) => h.status).sort()).toEqual(['fulfilled', 'rejected']); for (const q of r.get(iki).runs) await finish(q.chat, 'ok')
   // Dosyaya yazılan başka sohbetin kopyası silinmez.
   const el = v.create('Is', 'Baska', '.chat', JSON.stringify(c.newDoc({ provider: 'claude' }))); await c.copy(el, 'start'); const d2 = r.get(iki); v.writeNow(iki, JSON.stringify({ ...d2, runs: [...d2.runs, { chat: el, provider: 'claude' }] })); await expect(r.pick(iki, el)).rejects.toThrow('yarışta değil'); await r.pick(iki); expect((await c.open(el)).doc.copy).toBeTruthy()
-  const bos = v.create('', 'Depo yok', '.yaris', '{}'); expect((await r.check(bos)).ok).toBe(false); await expect(r.start(bos, 'x', ['claude', 'codex'])).rejects.toThrow('git deposu'); expect((await v.tree()).some((e) => e.name.includes('Depo yok ·'))).toBe(false)
+  const bos = v.create('', 'Depo yok', '.yaris', '{}'); expect((await r.check(bos)).ok).toBe(false); await expect(r.start(bos, 'x', ['claude', 'codex'])).rejects.toThrow('Git deposu'); expect((await v.tree()).some((e) => e.name.includes('Depo yok ·'))).toBe(false)
 }, 60000)
 test('gün özeti: ne yapıldığı, ne harcandığı ve ne yarım kaldığı', async () => {
   const d = await t.get(); expect(d.by.find((x) => x.provider === 'codex')!.tokens).toBeGreaterThanOrEqual(240); expect(d.chats.find((x) => x.last === 'çözüldü')).toMatchObject({ turns: 1, tokens: 120, files: 1 }); expect(d.open.some((o) => o.why.includes('Bağlantı koptu'))).toBe(true)

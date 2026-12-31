@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { Limit, Usage as U } from '@shared/types'
 import { api, attempt } from './store'
 import { nameOf } from './names'
-const big = (n: number) => (n >= 1e6 ? `${dec((n / 1e6).toFixed(1))} Mn` : n >= 1e3 ? `${dec((n / 1e3).toFixed(1))} bin` : String(n))
+const big = (n: number) => (n >= 1e6 ? `${dec((n / 1e6).toFixed(1))} milyon` : n >= 1e3 ? `${dec((n / 1e3).toFixed(1))} bin` : String(n))
 const time = (ms: number) => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk` }
 const date = (d: string) => new Date(d + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long' })
 export const Usage = () => {

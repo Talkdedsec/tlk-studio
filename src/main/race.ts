@@ -42,7 +42,7 @@ export const pick = async (p: string, chat?: string): Promise<{ files: number; l
   if (chat && !d.runs.some((r) => r.chat === chat)) throw new Error('Bu sohbet yarışta değil')
   // Dosyaya başka bir sohbet yazılmışsa onun kopyasına dokunulmaz.
   const ours = async (c: string) => { const k = (await chats.open(c)).doc.copy; return !!k && !!d.id && k.race === d.id }
-  if (d.runs.some((r) => chats.busy(r.chat))) throw new Error('Önce hepsinin bitmesini bekle ya da durdur')
+  if (d.runs.some((r) => chats.busy(r.chat))) throw new Error('Önce hepsinin bitmesini bekle ya da hepsini durdur')
   going.add(p)
   try {
     let files = 0

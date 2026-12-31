@@ -45,8 +45,8 @@ export const HIT = function HIT(no: number, enter: boolean) {
 export const POINT = async function POINT(no: number) {
   const e = (globalThis as any).__at?.[no]; if (!e) throw new Error('Bu numarada öğe yok; web_oku ile yeniden bak')
   if (!e.isConnected) throw new Error('Öğe sayfadan kalkmış; web_oku ile yeniden bak')
-  if (e.type === 'file') throw new Error('Dosya seçmeyi kullanıcı yapar')
-  if (e.disabled) throw new Error('Öğe kapalı, basılamıyor')
+  if (e.type === 'file') throw new Error('Dosyayı kullanıcı seçer')
+  if (e.disabled) throw new Error('Öğe devre dışı, basılamıyor')
   e.closest('a[target]')?.removeAttribute('target'); e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); await new Promise((r) => setTimeout(r, 80))
   const r = [...e.getClientRects()].find((q: DOMRect) => q.width && q.height) ?? e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
   let t: any = document.elementFromPoint(x, y); while (t?.shadowRoot?.elementFromPoint(x, y) && t.shadowRoot.elementFromPoint(x, y) !== t) t = t.shadowRoot.elementFromPoint(x, y)
@@ -60,7 +60,7 @@ export const FILL = function FILL(no: number, text: string, local: boolean) {
   if (!local && (e.type === 'password' || /\bcc-|one-time-code|card.?(number|no)|kart.?(no|numara)|\b(cvv|cvc|iban|tckn)\b|kimlik.?no|passport/i.test(id))) throw new Error('Şifre, kart ve kimlik alanlarını kullanıcı kendisi doldurur; ona söyle')
   if (e.disabled || e.readOnly) throw new Error('Bu alana yazılamıyor')
   const tell = () => { e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }
-  if (e.tagName === 'SELECT') { const o = [...e.options].find((q: any) => q.text.trim() === text.trim() || q.value === text) as any; if (!o) throw new Error('Seçeneklerde bu yok'); e.value = o.value; tell(); return 'oldu' }
+  if (e.tagName === 'SELECT') { const o = [...e.options].find((q: any) => q.text.trim() === text.trim() || q.value === text) as any; if (!o) throw new Error('Bu seçenek listede yok'); e.value = o.value; tell(); return 'oldu' }
   if (/^(checkbox|radio|button|submit|file|image|reset)$/.test(e.type)) throw new Error('Bu bir yazı alanı değil; web_tikla kullan')
   if (/^(date|time|month|week|datetime-local|color|range)$/.test(e.type)) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(e, text); tell(); return 'oldu' }
   e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.focus()

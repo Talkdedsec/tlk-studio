@@ -7,6 +7,8 @@ import type { FreshInfo } from '@shared/types'
 import { baseOf, extOf, isPicture } from '@shared/canvas'
 import { looking, api, attempt, menu, make, refresh, fillChat, loadCanvas, loadFocus, openTab, patchSettings, prompt, sure, toast, movers, useS } from './store'
 import { Chat } from './Chat'
+import { ACTS, comboOf, keyOf } from './keys'
+import { passOf } from './pass'
 import { Note } from './Note'
 import { looksPath, openPath } from './Files'
 
@@ -21,7 +23,7 @@ const screens = new Map<string, { term: InstanceType<X['Terminal']>; fit: Instan
 /** Terminal açık ve çalışıyor mu? */
 export const termOn = (id: string) => !!screens.get(id)?.up
 movers.add((fix) => { for (const [k, s] of [...screens]) if (fix(k) !== k) { screens.delete(k); s.id = fix(k); s.of = fix(s.of); screens.set(s.id, s) } })
-api.on((e) => { if (e.type === 'term') screens.get(e.id)?.term.write(e.data); if (e.type === 'termExit') { const s = screens.get(e.id); if (s) s.up = false; s?.term.write('\r\n\x1b[90mKabuk kapandı. Yeniden açmak için Enter’a bas.\x1b[0m\r\n') } })
+api.on((e) => { if (e.type === 'term') screens.get(e.id)?.term.write(e.data); if (e.type === 'termExit') { const s = screens.get(e.id); if (s) s.up = false; s?.term.write('\r\n\x1b[90mTerminal kapandı. Yeniden açmak için Enter’a bas.\x1b[0m\r\n') } })
 /** Terminal çizicisi ilk terminal açılınca yüklenir. */
 const Shut = ({ what, name }: { what: string; name: string }) => <div className="empty">{what}: {name}</div>
 export const Term = (p: { id: string; of: string }) => (looking !== undefined ? <Shut what="Terminal" name={baseOf(p.id)} /> : <TermIn {...p} />)
@@ -76,7 +78,7 @@ const WebIn = ({ url: first, bar, live = true, onUrl, onPick }: WebProps) => {
   const phones = (e: React.MouseEvent) => { if (!ready.current) return void toast('Sayfa açılınca dene'); menu(e, [...PHONES.map(([k, n, w, h]) => ({ label: `${k === ph ? '✓ ' : ''}${n} · ${w}×${h}`, run: () => { setPh(k); void patchSettings({ phone: k }) } })), ...(p ? [{ label: side ? 'Dik çevir' : 'Yan çevir', run: () => setSide(!side) }, { label: 'Bilgisayar görünümü', run: () => setPh('') }] : [])]) }
   const pick = async () => {
     const w = ref.current!; if (sel) { setSel(false); return void w.executeJavaScript('window.__atolyeSec?.()') }
-    if (err || !/^https?:/.test(w.getURL())) return toast('Önce açılan bir sayfa gerekli')
+    if (err || !/^https?:/.test(w.getURL())) return toast('Önce bir sayfa aç')
     setSel(true); const r = await w.executeJavaScript(PICK).catch(() => null); setSel(false); if (!r || typeof r !== 'object') return
     const s = (v: unknown, n: number) => String(v ?? '').slice(0, n), pic = r.box?.width > 1 && r.box?.height > 1 ? await attempt(api.web.shot(w.getWebContentsId(), r.box)) : undefined
     onPick!(`Sayfadaki şu öğe hakkında:\nAdres: ${s(r.url, 300)}\nYeri: ${s(r.sel, 400)}${r.text ? `\nYazısı: ${s(r.text, 600)}` : ''}\n\`\`\`html\n${s(r.html, 1800)}\n\`\`\`\n${pic ? `@[${pic}] ` : ''}`)
@@ -89,7 +91,7 @@ const WebIn = ({ url: first, bar, live = true, onUrl, onPick }: WebProps) => {
   }, [])
   return <div className="web">
     {bar && <div className="bar"><button title="Geri" onClick={() => ref.current?.goBack()}><ArrowLeft size={14} /></button><button title="İleri" onClick={() => ref.current?.goForward()}><ArrowRight size={14} /></button><button title="Yenile" onClick={() => ref.current?.reload()}><RotateCw size={13} /></button><input value={u} onChange={(e) => setU(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === 'Enter') void ref.current?.loadURL(fixUrl(u)).catch(() => {}) }} />{onPick && <button className={sel ? 'lit' : ''} title={sel ? 'Seçmekten vazgeç (Esc)' : 'Sayfadan öğe seçip sohbete ekle'} onClick={() => void pick()}><MousePointerClick size={14} /></button>}<button className={p ? 'lit' : ''} title="Telefon görünümü" onClick={(e) => (p || !saved ? phones(e) : ready.current && setPh(saved))}><Smartphone size={14} /></button><button className={mute ? 'lit' : ''} title={mute ? 'Sesi aç' : 'Sayfayı sessize al'} onClick={() => { if (ready.current) { ref.current?.setAudioMuted(!mute); setMute(!mute) } }}>{mute ? <VolumeX size={14} /> : <Volume2 size={14} />}</button><button title="Tarayıcında aç" onClick={() => void api.openExternal(u)}><ExternalLink size={13} /></button></div>}
-    <div ref={hold} className={`hold ${p ? 'phone' : ''}`}><webview ref={ref} src={start} partition="persist:web" style={{ pointerEvents: live ? 'auto' : 'none', ...(p ? { flex: 'none', width: Math.round(pw * fit), height: Math.round(phh * fit) } : {}) }} />{p && <button className="size" title="Çevir" onClick={() => setSide(!side)}>{p[1]} · {pw} × {phh} · {pct(Math.round(fit * 100))}<RotateCw size={12} /></button>}</div>
+    <div ref={hold} className={`hold ${p ? 'phone' : ''}`}><webview ref={ref} src={start} partition="persist:web" style={{ pointerEvents: live ? 'auto' : 'none', ...(p ? { flex: 'none', width: Math.round(pw * fit), height: Math.round(phh * fit) } : {}) }} />{p && <button className="size" title="Döndür" onClick={() => setSide(!side)}>{p[1]} · {pw} × {phh} · {pct(Math.round(fit * 100))}<RotateCw size={12} /></button>}</div>
     {err && <div className="empty over">{err}</div>}
   </div>
 }
@@ -116,7 +118,7 @@ const Fresh = ({ path, v }: { path: string; v?: number }) => {
 }
 export const BLANK = '<!doctype html>\n<!-- atolye:bos -->\n<meta charset="utf-8">\n<body class="atolye"></body>\n'
 export const newTab = (dir: string) => prompt('Sekmenin adı', 'Panom', 'Oluştur', (n) => void make(dir, 'html', n, BLANK).then((p) => { if (p) openTab(p) }))
-const IDEAS = ['Haftalık planımı gösteren bir çizelge', 'Projelerimin durumunu izleyen bir pano', 'Gelir ve giderimi tuttuğum bir sayfa', 'Günlük alışkanlık takibi']
+const IDEAS = ['Haftalık planımı gösteren bir çizelge', 'Gelir ve giderimi tuttuğum bir sayfa', 'Birim çeviren bir hesaplayıcı', 'Güneş sistemi simülasyonu', 'Klavyeyle oynanan küçük bir oyun']
 /** Tam sayfa açılan kart: yanındaki sohbetle konuşarak geliştirilir. */
 const TabPage = ({ path, v }: { path: string; v?: number }) => {
   const [chat, setChat] = useState(''), [open, setOpen] = useState(false), [blank, setBlank] = useState(false), [t, setT] = useState('')
@@ -131,7 +133,7 @@ const TabPage = ({ path, v }: { path: string; v?: number }) => {
 /** Tam sayfa not ve isteyince yanında açılan kendi sohbeti. */
 const NotePage = ({ path }: { path: string }) => {
   const [chat, setChat] = useState(''); useEffect(() => setChat(''), [path])
-  return <div className="tabpage"><div className="sheet"><Note path={path} page />{!chat && <button className="shape" title="Bu notla ilgili konuş" onClick={() => void attempt(api.chat.tab(path)).then((p) => { if (p) { setChat(p); void refresh() } })}><Star mood="bos" px={1} />Notla konuş</button>}</div>{chat && <aside><header><b>Not sohbeti</b><button onClick={() => setChat('')}>Kapat</button></header><Chat path={chat} /></aside>}</div>
+  return <div className="tabpage"><div className="sheet"><Note path={path} page />{!chat && <button className="shape" title="Bu notla ilgili konuş" onClick={() => void attempt(api.chat.tab(path)).then((p) => { if (p) { setChat(p); void refresh() } })}><Star mood="bos" px={1} />Not hakkında konuş</button>}</div>{chat && <aside><header><b>Not sohbeti</b><button onClick={() => setChat('')}>Kapat</button></header><Chat path={chat} /></aside>}</div>
 }
 /** Kapalı kutudaki HTML kart. Kendi verisini saklar; ileti göndermesi için bir kez izin istenir. */
 const Card = ({ path, v }: { path: string; v?: number }) => {
@@ -139,7 +141,7 @@ const Card = ({ path, v }: { path: string; v?: number }) => {
   useEffect(() => {
     const back = (m: object) => ref.current?.contentWindow?.postMessage(m, '*')
     const colors = () => { const c = getComputedStyle(document.documentElement); return Object.fromEntries([['--tema', document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'], ...['--bg', '--panel', '--card', '--up', '--line', '--ink', '--dim', '--acc', '--on'].map((k) => [k, c.getPropertyValue(k)])]) }
-    const allowed = () => new Promise<void>((ok, no) => { const l = useS.getState().settings.cards ?? []; if (l.includes(path)) return ok(); sure(`“${baseOf(path)}” kartına izin ver`, 'İzin ver', () => { void patchSettings({ cards: [...l, path] }); ok() }, 'Bu kart yardımcıya ya da akışa kendi başına ileti gönderebilecek. Kartı tanımıyorsan vazgeç.'); const off = useS.subscribe((s) => { if (!s.sure) { off(); setTimeout(() => no(new Error('İzin verilmedi'))) } }) })
+    const allowed = () => new Promise<void>((ok, no) => { let yes = false; if (useS.getState().settings.cards?.includes(path)) return ok(); sure(`“${baseOf(path)}” kartına izin ver`, 'İzin ver', () => { yes = true; void patchSettings({ cards: [...new Set([...(useS.getState().settings.cards ?? []), path])] }).then(ok) }, 'Bu kart yardımcıya ya da akışa kendi başına ileti gönderebilecek, yapay zekâya soru sorabilecek. Sorular kullanım hakkından gider. Kartı tanımıyorsan vazgeç.'); const off = useS.subscribe((s) => { if (!s.sure) { off(); setTimeout(() => { if (!yes) no(new Error('İzin verilmedi')) }) } }) })
     const run = async (ad: string, a: unknown[]) => {
       if (ad === 'veri.al') return api.card.get(path)
       if (looking !== undefined) return null
@@ -148,13 +150,20 @@ const Card = ({ path, v }: { path: string; v?: number }) => {
       const t = String(a[0] ?? '').slice(0, 8000); if (!t.trim()) throw new Error('Metin boş')
       if (ad === 'doldur') { const h = await api.chat.assistant(); useS.setState({ dock: true, dockKind: 'helper' }); return fillChat(h, t) }
       if (ad === 'gonder') { await allowed(); return void (await api.card.send(path, t)) }
+      if (ad === 'sor') { await allowed(); return api.card.ask(path, t) }
       if (ad === 'gecir') { await allowed(); if (!(await api.card.emit(path, t))) throw new Error('Kart bir akışın içinde değil'); return }
       throw new Error(`Bilinmeyen istek: ${ad}`)
     }
-    const h = (e: MessageEvent) => { if (e.source !== ref.current?.contentWindow || e.data?.atolye !== 1) return; const { n, ad, a } = e.data; if (ad === 'hazir') return back({ renk: colors() }); void run(String(ad), Array.isArray(a) ? a : []).then((x) => back({ n, v: x }), (x) => back({ n, hata: String(x.message ?? x) })) }
+    // Yalnız içinde olunan kartın tuşu sayılır. Kart önce odağı bırakır ki kapanmadan yarım işini saklayabilsin.
+    const press = (k: unknown) => {
+      const id = looking === undefined && document.activeElement === ref.current ? passOf(k, comboOf, keyOf) : undefined; if (!id) return
+      if (id === 'full') return ACTS.full.run()
+      ref.current?.blur(); setTimeout(() => ACTS[id].run(), 80)
+    }
+    const h = (e: MessageEvent) => { if (e.source !== ref.current?.contentWindow || e.data?.atolye !== 1) return; const { n, ad, a } = e.data; if (ad === 'hazir') return back({ renk: colors() }); if (ad === 'tus') return press(a?.[0]); void run(String(ad), Array.isArray(a) ? a : []).then((x) => back({ n, v: x }), (x) => back({ n, hata: String(x.message ?? x) })) }
     addEventListener('message', h); requestAnimationFrame(() => back({ renk: colors() })); return () => removeEventListener('message', h)
   }, [path, theme, acc])
-  return <><iframe ref={ref} className="html" sandbox="allow-scripts" src={url('kart', path, v)} title={baseOf(path)} /><Fresh path={path} v={v} /></>
+  return <><iframe ref={ref} className="html" sandbox="allow-scripts allow-pointer-lock" allow="autoplay; gamepad; fullscreen" src={url('kart', path, v)} title={baseOf(path)} /><Fresh path={path} v={v} /></>
 }
 /** Kasadaki bir dosyanın kart içi; tuval, odak ve sekme aynı parçayı kullanır. */
 export const Body = memo(({ path, page }: { path: string; page?: boolean }) => {

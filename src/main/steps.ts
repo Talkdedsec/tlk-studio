@@ -47,7 +47,7 @@ export const page = async (url: string, stop: AbortSignal) => {
   if (!/^https?:\/\//i.test(url)) throw new Error('Yalnız web adresi okunabilir')
   const r = await net.fetch(url, { signal: AbortSignal.any([stop, AbortSignal.timeout(30000)]), credentials: 'omit' })
   if (!r.ok) throw new Error(`Sayfa açılamadı (${r.status})`)
-  const kind = r.headers.get('content-type') ?? ''; if (kind && !/text|json|xml/.test(kind)) throw new Error('Sayfa metin değil')
+  const kind = r.headers.get('content-type') ?? ''; if (kind && !/text|json|xml/.test(kind)) throw new Error('Sayfanın içeriği metin değil')
   const read = r.body?.getReader(), parts: Uint8Array[] = []; let n = 0
   while (read && n < 3e6) { const { done, value } = await read.read(); if (done) break; parts.push(value); n += value.length }
   void read?.cancel().catch(() => {})

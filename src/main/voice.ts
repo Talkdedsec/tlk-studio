@@ -84,8 +84,8 @@ const begin = async () => {
   const r = run = { p, url: `http://127.0.0.1:${port}${path}` }; let dead = false
   const end = () => { dead = true; if (run === r) { run = null; up = null } }; p.once('exit', end); p.once('error', end)
   if (p.pid) writeFileSync(pidFile(), String(p.pid))
-  for (let i = 0; i < 300; i++) { if (dead) throw new Error('Ses tanıma başlatılamadı'); try { await fetch(r.url + '/'); return r.url } catch { await new Promise((x) => setTimeout(x, 100)) } }
-  close(); throw new Error('Ses tanıma başlatılamadı')
+  for (let i = 0; i < 300; i++) { if (dead) throw new Error('Sesle yazma başlatılamadı'); try { await fetch(r.url + '/'); return r.url } catch { await new Promise((x) => setTimeout(x, 100)) } }
+  close(); throw new Error('Sesle yazma başlatılamadı')
 }
 /** Mikrofon açılırken çağrılır; söz bitene kadar model hazır olur. */
 export const warm = async () => { if (!ready()) throw new Error('Sesle yazma kurulu değil'); clearTimeout(idle); idle = setTimeout(close, 300000); return (up ??= begin().catch((e) => { up = null; throw e })) }

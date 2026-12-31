@@ -15,7 +15,7 @@ export const Install = () => {
   if (!id || !p) return null
   const end = async () => { setBusy(true); const l = await look().catch(() => get().providers); setBusy(false); killTerm('kur:' + id); useS.setState({ kur: null }); const now = l.find((x) => x.id === id); toast(now?.found ? `${p.name} hazır` : `${p.name} kurulmadı. İstediğin zaman Ayarlar’dan kurabilirsin.`) }
   return <div className="veil over"><div className="kur" role="dialog" aria-label={`${p.name} kurulumu`}>
-    <header><Bot id={id} size={30} /><div><b>{p.found ? `${p.name} kuruldu` : `${p.name} kuruluyor`}</b><small>{p.found ? 'Şimdi aşağıdan hesabına gir. TLK Studio şifreni görmez.' : WINDOWS ? 'Windows sorarsa onayla. Bitince giriş ekranı burada açılır.' : 'Şifre sorarsa bu bilgisayarın şifresidir. Bitince giriş ekranı burada açılır.'}</small></div></header>
+    <header><Bot id={id} size={30} /><div><b>{p.found ? `${p.name} kuruldu` : `${p.name} kuruluyor`}</b><small>{p.found ? 'Şimdi aşağıdan hesabına gir. TLK Studio şifreni görmez.' : WINDOWS ? 'Windows sorarsa onayla. Bitince giriş ekranı burada açılır.' : 'Şifre istenirse bu bilgisayarın şifresini yaz. Bitince giriş ekranı burada açılır.'}</small></div></header>
     <Term key={id} id={'kur:' + id} of="" />
     <footer><code>{p.hint}</code><button className="pri" disabled={busy} onClick={() => void end()}>{p.found ? 'Girişi yaptım, kapat' : 'Kapat'}</button></footer></div></div>
 }

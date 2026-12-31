@@ -1,4 +1,6 @@
 import { keyText } from './os'
+import { modKey, modsOff, useMods } from './Mods'
+import { modCombo } from './modkit'
 import { closeTab, dirOfActive, get, make, openTab, patchSettings, place, reopen, reveal, toast, useS } from './store'
 /** Bütün kısayollar: ad, varsayılan tuş, iş. always: terminaldeyken de çalışır. */
 export interface Act { label: string; key: string; always?: boolean; run: (e?: KeyboardEvent) => void }
@@ -31,12 +33,14 @@ export const keyOf = (id: string) => get().settings.keys?.[id] ?? ACTS[id].key
 export const comboOf = (e: KeyboardEvent | React.KeyboardEvent) => { const k = e.key.toLowerCase(); return ['control', 'shift', 'alt', 'meta'].includes(k) ? '' : [e.ctrlKey || e.metaKey ? 'ctrl' : '', e.altKey ? 'alt' : '', e.shiftKey ? 'shift' : '', k === ' ' ? 'space' : k].filter(Boolean).join('+') }
 export const nice = (c: string) => c.split('+').map((x) => ({ ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', tab: 'Tab' })[x] ?? x.toUpperCase()).join('+').replace(/^.*$/, (t) => (c.includes('tab') ? t : keyText(t)))
 export const onKey = (e: KeyboardEvent) => {
+  // Bozuk bir mod ekranı kullanılmaz hâle getirse de bu tuşlar çalışır.
+  if (modCombo(e) === 'ctrl+alt+shift+m') { e.preventDefault(); e.stopPropagation(); return modsOff(!useMods.getState().off) }
   const t = e.target as HTMLElement; if (t.closest?.('[data-keys]')) return
   const c = comboOf(e); if (!c) return
   // Alt+1…9 sekmeye gider; F6 bölümler arasında gezdirir.
   const no = /^alt\+([1-9])$/.exec(c); if (no) { const l = get().settings.tabs, p = no[1] === '9' ? l.at(-1) : l[+no[1] - 1]; if (p) { e.preventDefault(); e.stopPropagation(); openTab(p) } return }
   if (c === 'f6' || c === 'shift+f6') { const l = ['.side', '.tabs', '.pane', '.dock'].flatMap((q) => [...document.querySelectorAll<HTMLElement>(q)]), i = l.findIndex((x) => x.contains(document.activeElement)), n = l[(i + (c === 'f6' ? 1 : l.length - (i < 0 ? 0 : 1)) + l.length) % l.length], to = n?.querySelector<HTMLElement>('textarea,input,button:not([disabled]),[tabindex]'); if (to) { e.preventDefault(); e.stopPropagation(); to.focus() } return }
-  const hit = Object.keys(ACTS).find((id) => keyOf(id) === c); if (!hit) return
+  const hit = Object.keys(ACTS).find((id) => keyOf(id) === c); if (!hit) { if (!t.closest?.('.term') && !document.querySelector('.veil') && modKey(e)) { e.preventDefault(); e.stopPropagation() } return }
   if (t.closest?.('.term') && !ACTS[hit].always) return
   if (c === 'ctrl+b' && t.closest?.('.note textarea')) return
   e.preventDefault(); e.stopPropagation(); ACTS[hit].run(e)

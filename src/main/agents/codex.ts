@@ -58,7 +58,7 @@ const step = (i: any): (Partial<Step> & { id: string }) | null => {
   if (i.type === 'fileChange') return { id: i.id, kind: 'edit', title: i.changes.map((c: any) => c.path).join(', '), input: clip(i.changes.map((c: any) => `${c.path}\n${c.diff}`).join('\n\n')), status: st(i.status), ...i.changes.reduce((a: any, c: any) => { for (const l of String(c.diff ?? '').split('\n')) if (l[0] === '+' && !l.startsWith('+++')) a.add++; else if (l[0] === '-' && !l.startsWith('---')) a.del++; return a }, { add: 0, del: 0 }) }
   if (i.type === 'mcpToolCall') return { id: i.id, kind: 'other', title: `${i.server}: ${i.tool}`, input: clip(i.arguments), output: clip(i.result ?? i.error), status: st(i.status) }
   if (i.type === 'webSearch') return { id: i.id, kind: 'web', title: i.query ?? 'Web araması', status: 'ok' }
-  if (i.type === 'collabAgentToolCall') return { id: i.id, kind: 'agent', title: i.prompt?.slice(0, 120) ?? 'Alt ajan', status: st(i.status) }
+  if (i.type === 'collabAgentToolCall') return { id: i.id, kind: 'agent', title: i.prompt?.slice(0, 120) ?? 'Alt görev', status: st(i.status) }
   return null
 }
 

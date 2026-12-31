@@ -103,7 +103,7 @@ const serve = async (q: IncomingMessage, r: ServerResponse) => {
   if (u.pathname === '/api/new') { const dir = String(b.dir ?? ''); vault.abs(dir); const doc = chats.newDoc(); if (doc.permission === 'full' || doc.permission === 'auto') doc.permission = 'ask'; const p = vault.create(dir, 'Telefondan', '.chat', JSON.stringify(doc, null, 1)); return send(r, 200, { path: p }) }
   const p = chatPath(b.path)
   if (u.pathname === '/api/set') {
-    if (b.permission === 'full') return send(r, 403, { error: 'Telefondan tam yetki verilemez' })
+    if (b.permission === 'full') return send(r, 403, { error: 'Telefondan Sınırsız yetki verilemez' })
     const keys = Object.keys(b).filter((k) => k !== 'path')
     if (keys.length !== 1) throw new Error('Tek bir ayar seç')
     const { provider, model, effort, permission } = b

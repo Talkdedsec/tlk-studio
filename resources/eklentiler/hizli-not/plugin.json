@@ -1,0 +1,9 @@
+{
+  "id": "hizli-not",
+  "version": "1.0.0",
+  "name": "Hızlı not",
+  "description": "Her ekranda açık kalabilen küçük not penceresi. Yazdığın kendiliğinden saklanır.",
+  "pages": [{ "file": "not.html", "place": "float", "w": 320, "h": 260 }],
+  "commands": [{ "id": "ac", "name": "Hızlı notu aç", "key": "ctrl+alt+h" }],
+  "button": "Hızlı not"
+}

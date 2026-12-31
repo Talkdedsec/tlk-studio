@@ -33,7 +33,7 @@ export const list = async (of: string, dir: string): Promise<FileRow[]> => {
   const { b, f } = await at(of, dir), out = (await fs.readdir(f, { withFileTypes: true })).filter((e) => e.name !== '.atolye' && !HEAVY.has(e.name) && !SECRET.test(e.name) && !e.isSymbolicLink())
   return out.map((e) => ({ name: e.name, path: rel(b, join(f, e.name)), dir: e.isDirectory() })).sort((x, y) => +y.dir - +x.dir || x.name.localeCompare(y.name, 'tr', { numeric: true })).slice(0, 2000)
 }
-export const real = async (of: string, p: string) => { const { f } = await at(of, p); if (!/\.(html?|css|m?js|json|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|txt)$/i.test(f)) throw new Error('Bu tür önizlenmez'); return f }
+export const real = async (of: string, p: string) => { const { f } = await at(of, p); if (!/\.(html?|css|m?js|json|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|txt)$/i.test(f)) throw new Error('Bu dosya türü önizlenemiyor'); return f }
 /** since: ekrandaki sürüm; dosya değişmediyse içi yeniden okunmaz. */
 export const read = async (of: string, p: string, since?: number): Promise<Shown> => {
   const r = await away(of); if (r) { const x = await far.read(r, p, since); return x.body ? shape(x.path, x.body, x.mtime) : { path: x.path, mtime: x.mtime, same: true } }
