@@ -21,7 +21,8 @@ const go = async () => {
   await open(a, async (ev) => { note = await ev(`api.vault.create('', 'tasinan', '.md', 'yanımda').catch((e) => 'HATA ' + e.message)`); await ev(`api.settings.set({ scale: 1.1 })`) })
   must('dosyalar programın yanında', existsSync(join(a, 'Vault', note ?? '?')) && existsSync(join(a, 'Data', 'settings.json')), note)
   const s = JSON.parse(readFileSync(join(a, 'Data', 'settings.json'), 'utf8')); must('kasa yolu göreli yazıldı', s.vault === './Vault', s.vault)
-  renameSync(a, b)
+  // Windows, kapanan programın dosyalarını kısa süre daha kilitli tutabilir.
+  for (let i = 0; ; i++) try { renameSync(a, b); break } catch (e) { if (i > 40 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; await wait(500) }
   await open(b, async (ev) => { must('klasör taşınınca kasa bulundu', (await ev(`api.vault.read(${JSON.stringify(note)})`)) === 'yanımda'); must('ayar kaldı', (await ev(`api.settings.get()`))?.scale === 1.1) })
   must('kullanıcı klasörüne yazmadı', had || !existsSync(usual))
 }
