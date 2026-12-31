@@ -102,7 +102,7 @@ Bütün kısayolları Ayarlar'dan değiştirebilirsin.
 - **Telefon sayfası şifreli değildir.** Sen açana kadar kapalıdır, yalnız ev ağın içindir. Telefondan Sınırsız seçilemez.
 - **Ses bir kez indirme ister.** Yalnız açarsan, en çok yaklaşık 1,3 GB. Kısa bir cümle NVIDIA kartta yarım saniye kadar sürer, kart yoksa daha uzun.
 - **Uzak klasörler biraz daha az iş yapar.** Başka bir makinedeki (SSH) klasörde çalışan sohbetlerde geri alma ve ayrı kopya yoktur. Sunucu bağlantı yönlendirmeye izin veriyorsa programın araçlarını kullanabilirler, her değişikliği önce sana sorarlar.
-- **Sürüm daha 0.1.** Windows 11'de denendi. Mac ve Linux sürümleri yeni, gerçek bilgisayarda çalıştırılmadı. Gerçek telefon, SSH sunucusu ve canlı mikrofon az denendi.
+- **Sürüm daha 0.1.** En çok denenen Windows 11'dir. Mac ve Linux sürümleri bir Mac'te ve bir Ubuntu makinesinde otomatik kurulup açılıyor, ama henüz günlük işte kullanan olmadı. Gerçek telefon, SSH sunucusu ve canlı mikrofon az denendi.
 
 Kullanım takibi yoktur. Yapay zekâlar ve açtığın sayfalar dışında program, günde bir kez yeni sürüm için GitHub'a bakar (kapatabilirsin) ve istersen ses dosyalarını indirir. Ayrıntısı [SECURITY.md](SECURITY.md) içinde.
 

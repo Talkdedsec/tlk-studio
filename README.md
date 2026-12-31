@@ -102,7 +102,7 @@ You can change every shortcut in Settings.
 - **The phone page is not encrypted.** It is off until you turn it on, and it is meant for your home network only. Unrestricted cannot be chosen from a phone.
 - **Voice needs a one-time download.** Up to about 1.3 GB, only when you turn it on. A short sentence takes about half a second on an NVIDIA card and longer without one.
 - **Remote folders do a little less.** Chats in a folder on another machine (over SSH) have no undo and no separate copy. They can use the app's own tools if the server allows port forwarding, and each change asks you first.
-- **It is version 0.1.** It has been tested on Windows 11. The Mac and Linux builds are new and have not been run on real machines. The real phone, SSH server and live microphone parts have had little testing.
+- **It is version 0.1.** Windows 11 is the best tested. The Mac and Linux builds are installed and opened automatically on a Mac and an Ubuntu machine, but nobody has used them day to day yet. The real phone, SSH server and live microphone parts have had little testing.
 
 There is no telemetry. Apart from the agents and the pages you open, the app contacts GitHub once a day to look for a new version, which you can turn off, and downloads the voice files if you ask for them. More in [SECURITY.md](SECURITY.md).
 
