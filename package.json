@@ -126,6 +126,9 @@
         "NSMicrophoneUsageDescription": "TLK Studio uses the microphone only while you dictate. Audio never leaves your computer."
       }
     },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "linux": {
       "target": [
         "AppImage",
