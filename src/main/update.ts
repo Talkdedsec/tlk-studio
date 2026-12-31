@@ -71,7 +71,10 @@ export const install = async () => {
       await away('/bin/sh', [sh])
     } else {
       const to = process.env.APPIMAGE!, next = `${to}.yeni`; await fs.copyFile(f, next); await fs.chmod(next, 0o755); await fs.rename(next, to)
-      app.relaunch({ execPath: to, args: process.argv.slice(1).filter((x) => !x.startsWith('--type')) })
+      // Program kendi geçici bağlama klasöründen çalışır; kapanınca o klasör gider. Bu yüzden yeni dosyayı dışarıdaki kabuk açar.
+      const args = process.argv.slice(1).filter((x) => !x.startsWith('--type')).map(quote).join(' ')
+      const sh = join(dir(), 'ac.sh'); writeFileSync(sh, `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done\nsleep 0.5\nunset APPIMAGE APPDIR ARGV0 OWD LD_LIBRARY_PATH\nexec ${quote(to)} ${args}\n`)
+      await away('/bin/sh', [sh])
     }
     app.quit()
   } finally { going = false }

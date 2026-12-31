@@ -25,5 +25,5 @@ export const remoteLine = (p: Place, argv: string[]) => `cd ${dir(p.path)} && ex
 export const sshArgs = (p: Place, line: string, tty = false, more: string[] = []) => [tty ? '-t' : '-T', ...(tty ? [] : ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20']), '-o', 'ServerAliveInterval=30', ...more, ...(p.port ? ['-p', p.port] : []), '--', p.host!, line]
 export const cdLine = (path: string) => `cd ${dir(path)}`
 /** Uzakta etkileşimli kabuk; run verilirse önce o çalışır, kabuk açık kalır. */
-export const remoteShell = (p: Place, run?: string) => `cd ${dir(p.path)} && exec "\${SHELL:-sh}" -l${run ? `c ${quote(`${run}; exec "\${SHELL:-sh}" -l`)}` : ''}`
+export const remoteShell = (p: Place, run?: string) => `cd ${dir(p.path)} && exec \${SHELL:-sh} -l${run ? `c ${quote(`${run}; exec \${SHELL:-sh} -l`)}` : ''}`
 export const spawnRemote = (p: Place, argv: string[]): ChildProcessWithoutNullStreams => spawn('ssh', sshArgs(p, remoteLine(p, argv)), { windowsHide: true })

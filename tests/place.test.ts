@@ -10,6 +10,6 @@ test('uzak adres ayrılır, seçenek gibi görünen sunucu reddedilir', () => {
 test('uzak satır tırnak ve komut karakterlerini kaçırır', () => {
   const l = remoteLine({ path: "/tmp/a'; echo KOTU; '" }, ['claude', "x'$(echo KOTU)"])
   // Gerçek kabukta çözümle: argümanlar aynen dönmeli, ek komut çalışmamalı.
-  const out = execFileSync(process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash', ['-c', `cd(){ printf '%s|' "$@"; }; f(){ :; }; ${l.replace('exec "${SHELL:-sh}" -lc', "printf '%s'")}`], { encoding: 'utf8' })
+  const out = execFileSync(process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash', ['-c', `cd(){ printf '%s|' "$@"; }; f(){ :; }; ${l.replace('exec ${SHELL:-sh} -lc', "printf '%s'")}`], { encoding: 'utf8' })
   expect(out.startsWith("/tmp/a'; echo KOTU; '|")).toBe(true); expect(out).not.toMatch(/^KOTU$/m)
 })
