@@ -6,7 +6,7 @@ import { Fragment, createContext, useContext, useEffect, useRef, useState, type 
 import { Bell, Bot, ChartColumn, Check, FolderOpen, Gauge, Keyboard, MessageSquare, Palette, Plug, Plus, Puzzle, Smartphone, Wand2, X } from './icons'
 import { AUTO, INKS, byHour, sceneOf } from '@shared/wallnames'
 import { PIXWALLS, PixScene } from './Wall'
-import type { Permission, Provider, Settings } from '@shared/types'
+import type { NewVersion, Permission, Provider, Settings } from '@shared/types'
 import { baseOf, fold } from '@shared/canvas'
 import { api, attempt, beep, loadModels, patchSettings, prompt, sure, toast, useS } from './store'
 import { ACTS, comboOf, keyOf, nice } from './keys'
@@ -109,7 +109,15 @@ const Data = () => {
     <Allowed />
     <Row t="Tanıtım turu"><button onClick={() => { useS.setState({ prefs: false }); put({ toured: false }) }}>Yeniden göster</button></Row></>
 }
-const Version = () => { const [r, set] = useState<Awaited<ReturnType<typeof api.update>> | null>(null), [busy, setBusy] = useState(false); return <Row t="Sürüm" d={!r ? 'Yalnız düğmeye basınca denetlenir; bilgisayarın hakkında bilgi gönderilmez.' : r.none ? `${r.now} · Henüz yayınlanmış bir sürüm yok.` : r.last === r.now ? `${r.now} · Güncel` : `${r.now} · Yayındaki sürüm ${r.last}`}>{r?.url && r.last !== r.now ? <button className="pri" onClick={() => void api.openExternal(r.url!)}>İndirme sayfasını aç</button> : <button disabled={busy} onClick={() => { setBusy(true); void attempt(api.update()).then((x) => { set(x ?? null); setBusy(false) }) }}>{busy ? 'Bakılıyor…' : 'Güncelleme denetle'}</button>}</Row> }
+const Version = () => {
+  const [r, set] = useState<NewVersion | null>(null), [busy, setBusy] = useState(false), [got, setGot] = useState<number | null>(null), fresh = !!r?.last && r.last !== r.now
+  useEffect(() => api.on((e) => { if (e.type === 'update') setGot(e.got) }), [])
+  const look = () => { setBusy(true); void attempt(api.update.check()).then((x) => { set(x ?? null); setBusy(false) }) }
+  const install = () => sure(`${r!.last} sürümü kurulsun mu?`, 'İndir ve kur', () => { setGot(0); void attempt(api.update.install()).finally(() => setGot(null)) }, 'Dosya indirilip denetlenir, program kapanıp yeni sürümle açılır. Dosyaların ve ayarların yerinde kalır.')
+  const mb = (n: number) => `${Math.round(n / 1048576)} MB`
+  return <Row t="Sürüm" d={got !== null ? (got >= (r?.size ?? 0) ? 'Kuruluyor, program birazdan yeniden açılacak…' : `İndiriliyor: ${mb(got)} / ${mb(r?.size ?? 0)}`) : !r ? 'Yalnız düğmeye basınca denetlenir; bilgisayarın hakkında bilgi gönderilmez.' : r.none ? `${r.now} · Henüz yayınlanmış bir sürüm yok.` : !fresh ? `${r.now} · Güncel` : `${r.now} · Yeni sürüm ${r.last}`}>
+    {got !== null ? <button disabled={got >= (r?.size ?? 0)} onClick={() => void api.update.cancel()}>Vazgeç</button> : fresh && r?.size ? <button className="pri" onClick={install}>{`Güncelle (${mb(r.size)})`}</button> : fresh && r?.url ? <button className="pri" onClick={() => void api.openExternal(r.url!)}>İndirme sayfasını aç</button> : <button disabled={busy} onClick={look}>{busy ? 'Bakılıyor…' : 'Güncelleme denetle'}</button>}</Row>
+}
 const Allowed = () => { const [l, set] = useState<{ cwd: string; cmd: string }[]>([]); useEffect(() => { void api.flow.allowed().then(set, () => {}) }, []); return <Row t="Sorulmadan çalışan akış komutları" d={l.length ? l.map((x) => x.cmd).join(' · ') : 'Yok. Her komut önce sana sorulur.'}><button disabled={!l.length} onClick={() => void attempt(api.flow.allowed(true)).then((r) => r && set(r))}>İzinleri geri al</button></Row> }
 const PAGES: [string, string, string, () => ReactNode][] = [
   ['ai', 'Yapay zekâlar', 'claude codex gemini copilot opencode ollama openrouter hesap giriş özel program', Ai], ['chats', 'Yeni sohbetler', 'model yetki izin talimat varsayılan', Chats], ['skills', 'Beceriler', 'skill komut hazır talimat', Skills], ['servers', 'Bağlantılar', 'mcp araç notion linear github veritabanı tarayıcı browser chrome brave web', Servers],

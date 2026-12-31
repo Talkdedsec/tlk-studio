@@ -13,11 +13,10 @@ import { PixScene, useWall } from './Wall'
 import { Gallery, start } from './Layouts'
 import { nameOf } from './names'
 import { api, attempt, flat, get, make, menu, openTab, prompt, refresh, reveal, useS } from './store'
-import { ago } from './util'
+import { ago, span } from './util'
 
 const hello = (h = new Date().getHours()) => (h < 6 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar')
 const big = (n: number) => (n >= 1e6 ? `${dec((n / 1e6).toFixed(1))} Mn` : n >= 1e4 ? `${Math.round(n / 1e3)} bin` : n.toLocaleString(LOC))
-const span = (ms: number) => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk` }
 type Bar = { day: string; v: number; tip: string }
 /** Haftanın tek grafiği. Yalnız bugün renklidir; üstüne gelince o günün değeri okunur. */
 const Week = ({ bars }: { bars: Bar[] }) => {
@@ -45,14 +44,14 @@ export const Home = () => {
   const files = flat(tree).filter((e) => !e.dir && !e.path.endsWith('.chat') && !isPicture(e.path)).sort((a, b) => b.mtime - a.mtime).slice(0, 5), dirs = flat(tree).filter((e) => e.dir)
   const rank = (s: string) => (s === 'needs' ? 0 : s === 'working' ? 1 : 2), box = recent.toSorted((a, b) => rank(a.status) - rank(b.status) || b.ts - a.ts).slice(0, 8), hues = huesOf(box.map((r) => r.path)), open = (x?: string) => { if (x) openTab(x) }
   const NEW: [string, typeof PIX.web, () => void][] = [
-    ['Sohbet', PIX.chat, () => void make(dir, 'chat').then(open)], ['Tuval', PIX.canvas, () => void make(dir, 'canvas').then(open)], ['Not', PIX.md, () => void make(dir, 'md').then(open)], ['Çizim', PIX.sketch, () => void make(dir, 'sketch').then(open)], ['Web sayfası', PIX.web, () => askUrl((x) => openTab(x))],
+    ['Sohbet', PIX.chat, () => void make(dir, 'chat').then(open)], ['Tuval', PIX.canvas, () => void make(dir, 'canvas').then(open)], ['Not', PIX.md, () => void make(dir, 'md').then(open)], ['Görev panosu', PIX.pano, () => void make(dir, 'pano').then(open)], ['Yarış', PIX.yaris, () => void make(dir, 'yaris').then(open)], ['Çizim', PIX.sketch, () => void make(dir, 'sketch').then(open)], ['Web sayfası', PIX.web, () => askUrl((x) => openTab(x))],
     ['Proje', PIX.dir, () => prompt('Projenin adı', '', 'Oluştur', (v) => void attempt(api.vault.mkdir('', v)).then(async (d) => { if (d) { await attempt(api.vault.link(d)); void refresh() } }))]]
   // Birkaç günlük veriyle büyük grafik boş durur; o zaman aynı sayılar tek satırda gösterilir.
   const rich = days.filter((d) => d.turns > 0).length >= 4
   const facts: [string, string][] = [[big(sum('turns')), 'cevap'], [span(sum('ms')), 'çalışma süresi'], [big(sum('tokens')), 'token'], [String(need.length + live.length), 'açık iş']]
   return <div className="home"><div className={`cockpit ${rich ? '' : 'lite'}`}>
     <div className="center">
-      <header><div><h1>{hello()}</h1><small>{need.length ? `${need.length} sohbet senden cevap bekliyor` : live.length ? `${live.length} sohbet çalışıyor` : new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}</small></div></header>
+      <header><div><h1>{hello()}</h1><small>{need.length ? `${need.length} sohbet senden cevap bekliyor` : live.length ? `${live.length} sohbet çalışıyor` : new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}</small></div><span className="grow" /><button className="dayb" onClick={() => openTab('gun:')}><PIX.gun size={14} />Gün özeti</button></header>
       {!wall && <div className="band"><PixScene id={byHour()} /></div>}
       <div className="desk">
         <div className="composer lone"><textarea ref={ref} rows={2} value={t} placeholder="Ne yapılsın?" onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go() } }} />

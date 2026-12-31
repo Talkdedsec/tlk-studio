@@ -39,13 +39,15 @@ jobs:
         continue-on-error: ${{ runner.os == 'Windows' }}
         shell: bash
         run: bash araclar/dene/sunucu.sh
-      # The finished package is installed and opened: window, files, terminal, chats, flows and a remote folder must work.
+      # The finished package is installed and opened: window, files, terminal, chats, flows and a remote folder must work. Then it updates itself from a local release page.
       - name: Try the Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           Start-Process (Get-Item dist/TLK-Studio-Setup-*.exe) -ArgumentList '/S', '/D=C:\tlk' -Wait
           node araclar/dene/dene.cjs 'C:\tlk\TLK Studio.exe' dene.png
+          if ($LASTEXITCODE) { exit 1 }
+          node araclar/dene/guncelle.cjs 'C:\tlk\TLK Studio.exe' (Get-Item dist/TLK-Studio-Setup-*.exe).FullName
       - name: Try the Mac disk image
         if: runner.os == 'macOS'
         run: |
@@ -53,6 +55,7 @@ jobs:
           cp -R "/tmp/tlk/TLK Studio.app" /Applications/
           codesign --verify --deep --strict "/Applications/TLK Studio.app"
           node araclar/dene/dene.cjs "/Applications/TLK Studio.app/Contents/MacOS/TLK Studio" dene.png
+          node araclar/dene/guncelle.cjs "/Applications/TLK Studio.app/Contents/MacOS/TLK Studio" dist/TLK-Studio-*-$(node -p process.arch).dmg
       - name: Try the Linux packages
         if: runner.os == 'Linux'
         run: |
@@ -60,6 +63,7 @@ jobs:
           xvfb-run -a node araclar/dene/dene.cjs "$(command -v tlk-studio)" dene.png
           chmod +x dist/TLK-Studio-*.AppImage
           UZAK= xvfb-run -a node araclar/dene/dene.cjs dist/TLK-Studio-*.AppImage dene-appimage.png
+          xvfb-run -a node araclar/dene/guncelle.cjs dist/TLK-Studio-*.AppImage dist/TLK-Studio-*.AppImage
       - uses: actions/upload-artifact@v7
         if: always()
         with:

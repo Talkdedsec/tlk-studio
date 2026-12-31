@@ -29,6 +29,9 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 |---|---|
 | **Tuval** | Sohbet, not, web sayfası, terminal, çizim, resim ve canlı klasör kartları. Çerçeveler, oklar, hazır masalar |
 | **Akışlar** | Oklar cevabı sonrakine taşır. Denetleyen adım, iş dağıtan şef, zamanlama; tur, süre ve token sınırı |
+| **Görev panosu** | İşleri kart olarak yaz, bir yapay zekânın üstüne bırak. GitHub'daki açık kayıtlar göreve döner; biten iş, sen gördükten sonra istek (pull request) olarak geri gider |
+| **Yarış** | Aynı iş, iki ila dört yapay zekâya ayrı kopyalarda. Dosya dosya karşılaştır, birini al |
+| **Gün özeti** | Bugün hangi yapay zekâ ne yaptı, ne harcadı, ne yarım kaldı |
 | **Odak** | Birkaç sohbet tek ekranda. Hepsine aynı anda aynı şeyi sor |
 | **Sohbetler** | Dallanma, geri dönme, zamanlı ileti, resim ve dosya, birden çok klasör, ayrı Git kopyası |
 | **İçindeki tarayıcı** | Yapay zekâ sayfayı açar, okur, tıklar. Satın alma, gönderme ve silmeden önce sorar |
@@ -36,6 +39,8 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 | **Ses** | Yazmak yerine konuş. Ses bilgisayarında tanınır, dışarı çıkmaz |
 | **Telefon** | Aynı Wi-Fi'daki telefonundan sohbetleri oku, soruları cevapla |
 | **Gerisi** | Her şeyde arama, eklentiler, temalar, değiştirilebilir kısayollar, kalan hakkın, Türkçe ve İngilizce |
+
+<img src="docs/img/race.tr.webp" width="820" alt="Yarış: iki yapay zekânın aynı iş için sonucu, dosya dosya yan yana">
 
 <img src="docs/img/focus.tr.webp" width="820" alt="Odak: Claude, Codex ve Gemini ile üç sohbet yan yana">
 
@@ -102,9 +107,10 @@ Bütün kısayolları Ayarlar'dan değiştirebilirsin.
 - **Telefon sayfası şifreli değildir.** Sen açana kadar kapalıdır, yalnız ev ağın içindir. Telefondan Sınırsız seçilemez.
 - **Ses bir kez indirme ister.** Yalnız açarsan, en çok yaklaşık 1,3 GB. Kısa bir cümle NVIDIA kartta yarım saniye kadar sürer, kart yoksa daha uzun.
 - **Uzak klasörler biraz daha az iş yapar.** Başka bir makinedeki (SSH) klasörde çalışan sohbetlerde geri alma ve ayrı kopya yoktur. Sunucu bağlantı yönlendirmeye izin veriyorsa programın araçlarını kullanabilirler, her değişikliği önce sana sorarlar.
-- **Sürüm daha 0.1.** En çok denenen Windows 11'dir. Mac ve Linux sürümleri bir Mac'te ve bir Ubuntu makinesinde otomatik kurulup açılıyor, ama henüz günlük işte kullanan olmadı. Gerçek telefon, SSH sunucusu ve canlı mikrofon az denendi.
+- **GitHub işleri `gh` ister.** [GitHub CLI](https://cli.github.com) kurup bir kez giriş yap. Bir dosyada anahtar varmış gibi görünüyorsa gönderim durur, yine de listeye kendin de bak.
+- **Sürüm daha 0.1.** En çok denenen Windows 11'dir. Mac ve Linux sürümleri Apple işlemcili ve Intel Mac'lerde ve Ubuntu'da otomatik kurulup deneniyor (sohbet, akış ve gerçek bir SSH sunucusu dahil), ama henüz günlük işte kullanan olmadı. Telefon ve canlı mikrofon az denendi.
 
-Kullanım takibi yoktur. Yapay zekâlar ve açtığın sayfalar dışında program, günde bir kez yeni sürüm için GitHub'a bakar (kapatabilirsin) ve istersen ses dosyalarını indirir. Ayrıntısı [SECURITY.md](SECURITY.md) içinde.
+Kullanım takibi yoktur. Yapay zekâlar ve açtığın sayfalar dışında program, günde bir kez yeni sürüm için GitHub'a bakar (kapatabilirsin). Yeni sürümü yalnız sen düğmeye basınca, dosyayı denetleyip kurar. İstersen ses dosyalarını indirir. Ayrıntısı [SECURITY.md](SECURITY.md) içinde.
 
 ## Kaynaktan derleme
 

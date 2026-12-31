@@ -10,6 +10,8 @@ import { Chat } from './Chat'
 import { Note } from './Note'
 import { looksPath, openPath } from './Files'
 
+const Board = lazy(() => import('./Board').then((m) => ({ default: m.Board })))
+const Race = lazy(() => import('./Race').then((m) => ({ default: m.Race })))
 const Sketch = lazy(() => import('./Sketch').then((m) => ({ default: m.Sketch })))
 const url = (scheme: string, p: string, v?: number) => `${scheme}://kasa/${p.split('/').map(encodeURIComponent).join('/')}${v ? '?v=' + v : ''}`
 
@@ -163,6 +165,8 @@ export const Body = memo(({ path, page }: { path: string; page?: boolean }) => {
   if (x === 'md') return page ? <NotePage path={path} /> : <Note path={path} />
   if (x === 'term') return <Term id={path} of={path} />
   if (x === 'sketch') return <Suspense><Sketch path={path} /></Suspense>
+  if (x === 'pano') return <Suspense><Board path={path} v={v} /></Suspense>
+  if (x === 'yaris') return <Suspense><Race path={path} v={v} /></Suspense>
   if (x === 'canvas') return <MiniCanvas path={path} />
   if (x === 'focus') return <MiniFocus path={path} />
   if (x === 'html') return page ? <TabPage path={path} v={v} /> : <Card path={path} v={v} />

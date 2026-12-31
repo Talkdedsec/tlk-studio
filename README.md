@@ -29,6 +29,9 @@ A free workspace for people who work with more than one AI agent at a time. For 
 |---|---|
 | **Canvas** | Chats, notes, web pages, terminals, sketches, images and live folders as cards. Groups, arrows, ready-made layouts |
 | **Flows** | Arrows pass a reply on. Reviewer steps, a manager that hands out work, schedules, and limits on rounds, time and tokens |
+| **Task board** | Write jobs as cards and drop them on an agent. Open GitHub issues can become tasks, and finished work goes back as a pull request after you have seen it |
+| **Race** | The same job for two to four agents in separate copies. Compare file by file and keep one |
+| **Day summary** | What each agent did today, what it used and what is unfinished |
 | **Focus** | A few chats tiled on one screen. Ask them all the same thing in one go |
 | **Chats** | Branching, going back, scheduled messages, images and files, several folders, separate Git worktrees |
 | **Built-in browser** | An agent can open a page, read it and click. It asks before buying, sending or deleting |
@@ -36,6 +39,8 @@ A free workspace for people who work with more than one AI agent at a time. For 
 | **Voice** | Talk instead of typing. Speech is recognised on your computer, and the audio never leaves it |
 | **Phone** | Read chats and answer questions from your phone on the same Wi-Fi |
 | **The rest** | Search across everything, plugins, themes, custom shortcuts, usage limits at a glance, English and Turkish |
+
+<img src="docs/img/race.webp" width="820" alt="A race: two agents' results for the same job, compared file by file">
 
 <img src="docs/img/focus.webp" width="820" alt="Focus: three chats with Claude, Codex and Gemini tiled side by side">
 
@@ -102,9 +107,10 @@ You can change every shortcut in Settings.
 - **The phone page is not encrypted.** It is off until you turn it on, and it is meant for your home network only. Unrestricted cannot be chosen from a phone.
 - **Voice needs a one-time download.** Up to about 1.3 GB, only when you turn it on. A short sentence takes about half a second on an NVIDIA card and longer without one.
 - **Remote folders do a little less.** Chats in a folder on another machine (over SSH) have no undo and no separate copy. They can use the app's own tools if the server allows port forwarding, and each change asks you first.
-- **It is version 0.1.** Windows 11 is the best tested. The Mac and Linux builds are installed and opened automatically on a Mac and an Ubuntu machine, but nobody has used them day to day yet. The real phone, SSH server and live microphone parts have had little testing.
+- **GitHub features use `gh`.** Install [GitHub CLI](https://cli.github.com) and sign in once. A send is stopped if a file looks like it holds a key, but look at the list yourself too.
+- **It is version 0.1.** Windows 11 is the best tested. The Mac and Linux builds are installed and tried automatically on Apple silicon and Intel Macs and on Ubuntu, including chats, flows and a real SSH server, but nobody has used them day to day yet. The phone page and live microphone have had little testing.
 
-There is no telemetry. Apart from the agents and the pages you open, the app contacts GitHub once a day to look for a new version, which you can turn off, and downloads the voice files if you ask for them. More in [SECURITY.md](SECURITY.md).
+There is no telemetry. Apart from the agents and the pages you open, the app contacts GitHub once a day to look for a new version, which you can turn off. It installs one only when you press the button, after checking the file. It also downloads the voice files if you ask for them. More in [SECURITY.md](SECURITY.md).
 
 ## Build it yourself
 

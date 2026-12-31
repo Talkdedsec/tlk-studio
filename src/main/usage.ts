@@ -12,7 +12,7 @@ export const record = (m: Message, p: Provider) => { try { appendFileSync(file()
 export const seeded = () => existsSync(file())
 /** İlk açılışta eski sohbetlerden bir kez doldurur. */
 export const seed = (docs: ChatDoc[]) => { if (!existsSync(file())) writeFileSync(file(), docs.flatMap((d) => d.messages.filter((m) => m.role === 'assistant' && m.end).map((m) => JSON.stringify(row(m, d.provider)) + '\n')).join('')) }
-const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export const sum = (rows: Row[], now = Date.now()): Usage => {
   const days = new Map<string, Usage['days'][0]>(), by = new Map<Provider, Usage['by'][0]>(), hours = Array(24).fill(0) as number[], u = { files: 0, add: 0, del: 0 }
   for (const r of rows) {
@@ -24,7 +24,10 @@ export const sum = (rows: Row[], now = Date.now()): Usage => {
   let streak = 0; for (let i = days.has(back(0)) ? 0 : 1; days.has(back(i)); i++) streak++
   return { days: Array.from({ length: 90 }, (_, i) => back(89 - i)).map((k) => days.get(k) ?? { day: k, tokens: 0, turns: 0, ms: 0 }), by: [...by.values()].sort((a, b) => b.turns - a.turns), hours, streak, ...u, since: rows[0]?.t }
 }
-export const get = () => { let rows: Row[] = []; try { rows = readFileSync(file(), 'utf8').split('\n').flatMap((l) => { try { return l ? [JSON.parse(l)] : [] } catch { return [] } }) } catch { /* kayıt yok */ } return sum(rows) }
+const all = () => { let rows: Row[] = []; try { rows = readFileSync(file(), 'utf8').split('\n').flatMap((l) => { try { return l ? [JSON.parse(l)] : [] } catch { return [] } }) } catch { /* kayıt yok */ } return rows }
+export const get = () => sum(all())
+/** Bir günde her yapay zekânın harcadığı; silinen sohbetler de sayılır. */
+export const dayBy = (d: string) => sum(all().filter((r) => day(r.t) === d)).by
 export const load = (agents: string[]) => { const m = app.getAppMetrics(); return { total: totalmem(), free: freemem(), own: m.reduce((a, x) => a + x.memory.workingSetSize * 1024, 0), cpu: m.reduce((a, x) => a + x.cpu.percentCPUUsage, 0), agents } }
 /** Her ajanın alt süreçleriyle birlikte tuttuğu bellek. İşletim sistemine sorulur, bu yüzden yalnız sayfa açıkken istenir. */
 export const memory = async (alive: Map<number, string>): Promise<{ path: string; bytes: number }[]> => {

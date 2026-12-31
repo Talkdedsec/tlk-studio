@@ -16,6 +16,7 @@ import { emit } from './bus'
 import { getSettings, setSettings } from './settings'
 import { models, providers } from './agents'
 import { keyOf, setKey, setOwn, webOn } from './servers'
+import * as board from './board'
 import * as browse from './browse'
 import * as chats from './chats'
 import * as files from './files'
@@ -26,6 +27,8 @@ import { limits } from './limits'
 import { look } from './look'
 import * as skills from './skills'
 import * as terms from './terminals'
+import * as race from './race'
+import * as today from './today'
 import * as usage from './usage'
 import { low } from './disk'
 import * as vault from './vault'
@@ -40,7 +43,7 @@ interface Tool { d: string; p: Record<string, object>; need?: string[]; ro?: boo
 const S = (description: string) => ({ type: 'string', description }), N = (description: string) => ({ type: 'number', description }), L = (description: string) => ({ type: 'array', items: { type: 'string' }, description }), E = (of: string[], description: string) => ({ type: 'string', enum: of, description }), B = (description: string) => ({ type: 'boolean', description })
 const chat = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.chat')) throw new Error('Yol .chat ile bitmeli'); return s }
 const canvas = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.canvas')) throw new Error('Yol .canvas ile bitmeli'); return s }
-const SIZE: Record<string, [number, number]> = { chat: [420, 560], md: [340, 300], html: [420, 360], term: [560, 340], sketch: [600, 440] }
+const SIZE: Record<string, [number, number]> = { chat: [420, 560], md: [340, 300], html: [420, 360], term: [560, 340], sketch: [600, 440], pano: [860, 460], yaris: [900, 560] }
 const change = (p: string, f: (c: CanvasDoc) => void) => { const c = vault.canvasAt(p); f(c); vault.writeNow(p, JSON.stringify(c, null, 1)); emit({ type: 'file', path: p }) }
 /** Verilen yerin yakınındaki ilk boş alan. */
 export const spot = (c: CanvasDoc, w: number, h: number, by?: string) => {
@@ -84,6 +87,7 @@ const CV = S('.canvas dosyası; boşsa bulunduğun tuval'), PUT = S('Konulacağ�
 const nodeIn = (c: CanvasDoc, k: unknown) => { const n = c.nodes.find((x) => x.id === k) ?? c.nodes.find((x) => x.file === k || x.url === k) ?? c.nodes.find((x) => x.type === 'group' && x.label === k); if (!n) throw new Error(`Tuvalde yok: ${k}`); return n }
 const card = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.html')) throw new Error('Yol .html ile bitmeli'); return s }
 const term = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.term')) throw new Error('Yol .term ile bitmeli'); return s }
+const pano = (p: unknown) => { const s = String(p ?? ''); if (!s.endsWith('.pano')) throw new Error('Yol .pano ile bitmeli'); return s }
 /** Terminal çıktısından renk ve imleç kodlarını atar. */
 export const plain = (t: string) => t.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]/g, '').replace(/\x1b[@-Z\\-_=>]/g, '').replace(/\r\n/g, '\n').replace(/[^\n]*\r(?!\n)/g, '').replace(/[\x00-\x08\x0b-\x1f]/g, '').replace(/\n{3,}/g, '\n\n').trim()
 
@@ -121,13 +125,23 @@ const TOOLS: Record<string, Tool> = {
   yapay_zekalar: { ro: true, d: 'Kurulu yapay zekâlar ve istenen birinin modelleri.', p: { saglayici: S('Modelleri istenen yapay zekâ') }, run: async (a) => ({ kurulu: providers().filter((p) => p.found).map((p) => ({ kimlik: p.id, ad: p.name })), modeller: a.saglayici ? await models(a.saglayici) : undefined }) },
   kasa: { ro: true, d: 'Kasadaki klasör ve dosyalar; → bağlı proje klasörünü gösterir.', p: { klasor: S('Yalnız bu klasör') }, run: async (a) => view(await vault.tree(a.klasor ?? '')) || 'Boş' },
   ara: { ro: true, d: 'Sohbetlerde, notlarda ve bağlı klasörlerde arar.', p: { sorgu: S('Aranan kelimeler') }, need: ['sorgu'], run: (a) => vault.search(String(a.sorgu)) },
-  not_oku: { ro: true, d: 'Not (.md) veya kart (.html) içeriğini okur.', p: { yol: S('Dosya') }, need: ['yol'], run: (a) => { if (!/\.(md|html|canvas|focus|sketch)$/.test(a.yol)) throw new Error('Yalnız not, kart, çizim, tuval ve odak okunur'); return vault.read(a.yol) } },
+  not_oku: { ro: true, d: 'Not (.md) veya kart (.html) içeriğini okur.', p: { yol: S('Dosya') }, need: ['yol'], run: (a) => { if (!/\.(md|html|canvas|focus|sketch|pano|yaris)$/.test(a.yol)) throw new Error('Yalnız not, kart, çizim, tuval ve odak okunur'); return vault.read(a.yol) } },
   not_yaz: { d: 'Not (.md) ya da çalışan kart (.html) yazar. Kartta <body class="atolye"> kullan: h1, .hap, .kutu, .yan, .sayi, .cubuklar>i, .ilerle>i, .satir ve button.ana hazır görünümle gelir; renkler --ink --dim --acc değişkenleridir. Dışarıdan veri çeken kart için <script type="text/yenile" data-dk="30"> içinde Node modülü yaz: stdin eski veri, stdout yeni veri (JSON); kullanıcı izin verince çalışır. Var olan dosyanın eski hali çöpte saklanır.', p: { yol: S('Dosya yolu, .md veya .html'), metin: S('Tam içerik'), tuval: S('Konulacağı .canvas; "burasi" bulunduğun tuval, yanına konur') }, need: ['yol', 'metin'],
     run: async (a, w) => {
       const p = String(a.yol); if (!/\.(md|html)$/.test(p) || p.split('/').some((x) => x.startsWith('.'))) throw new Error('Yol .md ya da .html ile bitmeli')
       if (await vault.read(p).then(() => true, () => false)) { await vault.keepOld(p); vault.writeNow(p, a.metin); emit({ type: 'file', path: p }) } else { const q = vault.create(dirOf(p), baseOf(p), '.' + extOf(p), a.metin); a.yol = q; own(w, q); emit({ type: 'vault' }) }
       if (a.tuval) change(canvas(a.tuval), (c) => void lay(w, c, { yol: a.yol })); return { yol: a.yol }
     } },
+  pano_oku: { ro: true, d: 'Görev panosundaki (.pano) görevleri verir: todo yapılacak, run yapılıyor, done bitti.', p: { yol: S('.pano dosyası') }, need: ['yol'], run: (a) => board.get(pano(a.yol)).tasks.map((t) => ({ gorev: t.id, ad: t.title, aciklama: t.text, sutun: t.col, durum: t.state, sohbet: t.chat, son: t.note })) },
+  pano_ac: { d: 'Yeni görev panosu açar; görevler verilirse yapılacaklar sütununa ekler.', p: { ad: S('Ad'), klasor: S('Kasa klasörü; görevler o klasöre bağlı projede yapılır'), gorevler: L('Görev adları'), tuval: PUT }, need: ['ad'], run: (a, w) => { const yol = board.create(a.klasor ?? '', String(a.ad)); own(w, yol); if (a.gorevler?.length) board.add(yol, a.gorevler.map((title: string) => ({ title }))); if (a.tuval) change(canvas(a.tuval), (c) => void lay(w, c, { yol })); return { yol } } },
+  pano_yaz: { d: 'Panoya görev ekler ya da var olan görevi değiştirir, başka sütuna taşır.', p: { yol: S('.pano dosyası'), gorev: S('Var olan görevin kimliği; boşsa yeni görev'), ad: S('Görevin adı'), aciklama: S('Ne yapılacağı, ne bitmiş sayılacağı'), sutun: E(['todo', 'run', 'done'], 'Sütun') }, need: ['yol'],
+    risky: (a, w) => (a.gorev && !mineToo(w, a.yol) ? `${baseOf(a.yol)} panosundaki görevi değiştirecek: ${part(board.get(pano(a.yol)).tasks.find((t) => t.id === a.gorev)?.title)}` : false),
+    run: (a) => { const p = pano(a.yol); let g = a.gorev ? String(a.gorev) : ''; if (g) board.edit(p, g, { title: a.ad, text: a.aciklama }); else g = board.add(p, [{ title: String(a.ad ?? ''), text: a.aciklama }])[0].id; if (a.sutun) board.move(p, g, a.sutun); return { gorev: g } } },
+  pano_baslat: { d: 'Panodaki görevi bir yapay zekâya verir: sohbetini açar, bitince kart kendiliğinden bitti sütununa geçer.', p: { yol: S('.pano dosyası'), gorev: S('Görevin kimliği'), saglayici: S('claude, codex, gemini…; boşsa varsayılan') }, need: ['yol', 'gorev'],
+    risky: async (a, w) => { const t = board.get(pano(a.yol)).tasks.find((x) => x.id === a.gorev); if (!t) throw new Error('Görev bulunamadı'); const to = await elsewhere(dirOf(a.yol), w); return [t.chat && !mineToo(w, t.chat) && `Var olan sohbet sürdürülecek: ${baseOf(t.chat)}`, t.chat ? await wider(t.chat, w).catch(() => false) : false, to && `Görev şu klasörde yapılacak: ${to}`, t.issue && `GitHub'dan gelen kayıt işlenecek: ${t.issue.url}`].filter(Boolean).join('\n') || false },
+    run: async (a, w) => { const cap = RANK[getSettings().permission] > RANK[w.perm] ? { permission: w.perm } : {}, p = pano(a.yol), had = board.get(p).tasks.find((t) => t.id === a.gorev)?.chat, yol = await board.start(p, String(a.gorev), a.saglayici, cap); if (yol !== had) own(w, yol); return { sohbet: yol } } },
+  yaris_oku: { ro: true, d: 'Yan yana yarışın (.yaris) işini, yarışan sohbetleri ve her birinin değiştirdiği dosyaları verir. Seçimi kullanıcı yapar.', p: { yol: S('.yaris dosyası') }, need: ['yol'], run: async (a) => { const d = race.get(String(a.yol)); return { is: d.text, secilen: d.pick, yarisanlar: await Promise.all(d.runs.map(async (r) => { const s = await chats.open(r.chat); return { sohbet: r.chat, saglayici: r.provider, durum: s.status, cevap: chats.answerOf(s.doc.messages.at(-1)).slice(0, 3000), dosyalar: (await chats.copyDiff(r.chat).catch(() => [])).map((f) => `${f.path} +${f.add} -${f.del}`) } })) } } },
+  gun_ozeti: { ro: true, d: 'Bir günün özeti: hangi yapay zekâ ne yaptı, ne harcadı, ne yarım kaldı.', p: { gun: S('YYYY-AA-GG; boşsa bugün') }, run: (a) => today.get(a.gun) },
   klasor_ac: { d: 'Kasada klasör açar.', p: { ust: S('Üst klasör, boşsa kök'), ad: S('Ad') }, need: ['ad'], run: async (a) => { const yol = await vault.mkdir(a.ust ?? '', a.ad); emit({ type: 'vault' }); return { yol } } },
   tasi: { d: 'Dosya ya da klasörü başka kasa klasörüne taşır ya da yeniden adlandırır.', p: { yol: S('Dosya veya klasör'), klasor: S('Yeni klasör'), ad: S('Yeni ad (uzantısız)') }, need: ['yol'], run: async (a) => { let p = String(a.yol); const go = async (f: () => Promise<string>) => { chats.flushMoves(p); const to = await f(); if (to !== p) shifted(p, to); p = to }; if (a.klasor !== undefined) await go(() => vault.move(p, a.klasor)); if (a.ad) await go(() => vault.rename(p, a.ad)); return { yol: p } } },
   sil: { d: 'Dosyayı ya da klasörü TLK Studio çöpüne taşır (3 gün içinde geri getirilebilir).', p: { yol: S('Dosya veya klasör') }, need: ['yol'], check: (a, w) => { if (w.path && (a.yol === w.path || w.path.startsWith(a.yol + '/'))) throw new Error('Kendi sohbetini silemezsin') }, risky: (a) => `Çöpe taşınacak: ${a.yol}`, run: async (a) => { chats.closing(a.yol); browse.shut(a.yol); await vault.remove(a.yol); gone(a.yol); return 'Çöpe taşındı' } },
@@ -359,7 +373,7 @@ export const boot = async () => {
 }
 /** Yer ya da ad değişince o yola bağlı her şey (sohbet, akış, terminal, anahtar, kart izni) birlikte taşınır. */
 export const shifted = (from: string, to: string) => {
-  accounts.moved(from, to); chats.moved(from, to); flows.moved(from, to); moved(from, to); terms.moved(from, to); fresh.moved(from, to); granted.moved(from, to)
+  accounts.moved(from, to); chats.moved(from, to); board.moved(from, to); flows.moved(from, to); moved(from, to); terms.moved(from, to); fresh.moved(from, to); granted.moved(from, to)
   const l = getSettings().cards ?? [], n = l.map((p) => (p === from || p.startsWith(from + '/') ? to + p.slice(from.length) : p)); if (n.some((p, i) => p !== l[i])) emit({ type: 'settings', settings: setSettings({ cards: n }) })
 }
 /** Silinenin terminali kapanır, kart izni düşer; aynı adla gelen başka kart izni devralmaz. */

@@ -32,6 +32,11 @@ import * as browse from './browse'
 import * as look from './look'
 import * as files_ from './files'
 import * as skills from './skills'
+import * as board from './board'
+import * as github from './github'
+import * as race from './race'
+import * as today from './today'
+import * as update from './update'
 import * as usage from './usage'
 import * as voice from './voice'
 import { limits } from './limits'
@@ -266,7 +271,7 @@ const wire = () => {
   handle('remote.get', remote.state)
   handle('remote.toggle', remote.toggle)
   handle('remote.renew', remote.renew); handle('remote.unpair', remote.unpair)
-  handle('openWindow', (p: string) => { if (!/^https?:/.test(p) && !p.startsWith('eklenti:')) vault.abs(p); createWindow(p) })
+  handle('openWindow', (p: string) => { if (!/^https?:/.test(p) && !p.startsWith('eklenti:') && p !== 'gun:') vault.abs(p); createWindow(p) })
   handle('restart', () => { if (chats.working().length) throw new Error('Önce çalışan ajanları durdur'); app.relaunch(); app.quit() })
   handle('voice.state', voice.state); handle('voice.install', voice.install); handle('voice.cancel', voice.cancel); handle('voice.remove', voice.remove); handle('voice.warm', async () => { await voice.warm() }); handle('voice.hear', voice.hear)
   handle('term.kill', terms.kill)
@@ -324,14 +329,13 @@ const wire = () => {
       if (!out) return null; writeFileSync(out, b); return out
     } finally { w.destroy(); rmSync(tmp, { force: true }) }
   })
-  /** Yalnız düğmeye basınca sorar; bilgisayar hakkında bilgi göndermez. */
-  handle('update', async () => {
-    const now = app.getVersion(), r = await net.fetch('https://api.github.com/repos/Talkdedsec/tlk-studio/releases/latest', { headers: { accept: 'application/vnd.github+json' } })
-    if (r.status === 404) return { now, none: true }
-    if (!r.ok) throw new Error(`Sürüm bilgisi alınamadı (${r.status})`)
-    const j = await r.json() as { tag_name?: string; html_url?: string }, last = String(j.tag_name ?? '').replace(/^v/, '')
-    return { now, last, url: /^https:\/\/github\.com\/Talkdedsec\//.test(j.html_url ?? '') ? j.html_url : undefined }
-  })
+  /** Yalnız düğmeye basınca ya da kullanıcı açtıysa günde bir sorar; bilgisayar hakkında bilgi göndermez. */
+  handle('update.check', update.check); handle('update.install', update.install); handle('update.cancel', update.cancel)
+  handle('board.add', board.add); handle('board.edit', board.edit); handle('board.move', board.move); handle('board.remove', board.remove); handle('board.copies', board.copies)
+  handle('board.start', (p: string, i: string, w?: Provider) => board.start(p, i, w))
+  handle('race.check', race.check); handle('race.start', race.start); handle('race.stop', race.stop); handle('race.pick', race.pick)
+  handle('github.issues', github.issues); handle('github.preview', github.preview); handle('github.send', github.send)
+  handle('usage.day', today.get)
   handle('web.shot', async (i: number, b: Electron.Rectangle) => { const w = webContents.fromId(i); if (!w || w.getType() !== 'webview' || !wins.has(BrowserWindow.fromWebContents(w.hostWebContents!)!)) throw new Error('Sayfa bulunamadı'); const r = { x: Math.max(0, Math.round(b.x)), y: Math.max(0, Math.round(b.y)), width: Math.max(1, Math.round(b.width)), height: Math.max(1, Math.round(b.height)) }, im = await w.capturePage(r); return vault.savePicture('', `sayfa-${Date.now()}.png`, new Uint8Array(im.toPNG()).buffer) })
   handle('web.device', (i: number, d: Device | null) => device(i, d, (w) => !!w && wins.has(w)))
   handle('web.greet', (of: string, i: number) => browse.greet(of, i, (w) => !!w && wins.has(w))); handle('web.mine', browse.mine)
@@ -349,13 +353,15 @@ const apply = (p: Partial<Settings>) => {
 }
 let leave = false
 const seen = new Set<string>(), ran = new Set<string>()
+/** Windows bildirimi. Gizli denemede kullanıcının ekranına bir şey düşmez. */
+const tell = (title: string, body: string, path: string, silent: boolean) => { if (process.env.ATOLYE_GIZLI) return; const n = new Notification({ title, body, silent, icon: join(here, '../../resources/icon.png') }); n.on('click', () => { show(); emit({ type: 'goto', path }) }); n.show() }
 const waits = () => onLocal((e) => {
   if (e.type === 'flow' || (e.type === 'chat' && e.patch.meta?.status)) void dot(e.type === 'chat' && e.patch.meta?.status === 'done')
-  if (e.type === 'flow') { const k = e.state.key, was = ran.has(k); if (e.state.running) ran.add(k); else if (was && !e.state.pending.length && !e.state.paused) { ran.delete(k); if (!BrowserWindow.getFocusedWindow() && getSettings().notify && getSettings().events?.flow !== false && e.state.log[0]?.text !== 'Durduruldu') { const n = new Notification({ title: 'Akış bitti', body: baseOf(e.state.canvas), silent: true, icon: join(here, '../../resources/icon.png') }); n.on('click', () => { show(); emit({ type: 'goto', path: e.state.canvas }) }); n.show() } } }
+  if (e.type === 'flow') { const k = e.state.key, was = ran.has(k); if (e.state.running) ran.add(k); else if (was && !e.state.pending.length && !e.state.paused) { ran.delete(k); if (!BrowserWindow.getFocusedWindow() && getSettings().notify && getSettings().events?.flow !== false && e.state.log[0]?.text !== 'Durduruldu') { tell('Akış bitti', baseOf(e.state.canvas), e.state.canvas, true) } } }
   if (e.type === 'chat' && e.patch.meta?.status) awake()
   const p = e.type === 'flow' ? e.state.pending[0] : undefined
   if (e.type !== 'flow' || !p || seen.has(p.id) || BrowserWindow.getFocusedWindow() || !getSettings().notify) return
-  seen.add(p.id); const n = new Notification({ title: 'Akış seni bekliyor', body: p.why, icon: join(here, '../../resources/icon.png') }); n.on('click', () => { show(); emit({ type: 'goto', path: e.state.canvas }) }); n.show()
+  seen.add(p.id); tell('Akış seni bekliyor', p.why, e.state.canvas, false)
 })
 const notices = () => onLocal((e) => {
   if (e.type !== 'chat' || !e.patch.meta?.status || BrowserWindow.getFocusedWindow() || !getSettings().notify || getSettings().events?.[e.patch.meta.status as 'needs'] === false) return
@@ -364,13 +370,13 @@ const notices = () => onLocal((e) => {
   if (e.patch.meta.status === 'done' && flows.owns(e.patch.path)) return
   const body = full ? 'Kullanım hakkı doldu, sürdürme seçeneklerine bak' : { needs: 'Senden cevap bekliyor', done: 'İşini bitirdi', error: 'Durdu, bakman gerekiyor' }[e.patch.meta.status as 'needs']
   if (!body) return
-  const n = new Notification({ title: baseOf(e.patch.path), body, silent: true, icon: join(here, '../../resources/icon.png') }), path = e.patch.path
-  n.on('click', () => { show(); emit({ type: 'goto', path }) }); n.show()
+  tell(baseOf(e.patch.path), body, e.patch.path, true)
   if (e.patch.meta.status === 'needs') win?.flashFrame(true)
 })
 
 if (only) {
-  app.setAppUserModelId('com.talkdedsec.tlkstudio')
+  // Paketsiz çalışma ayrı kimlik alır: Windows aynı kimlikle “Electron” kısayolu açıp bildirimlerde o adı gösteriyordu.
+  app.setAppUserModelId(app.isPackaged ? 'com.talkdedsec.tlkstudio' : process.execPath)
   // İçteki tarayıcı sitelere sıradan bir tarayıcı gibi görünür; altyapının ve programın adı gitmez.
   app.userAgentFallback = app.userAgentFallback.replace(/ (?!Mozilla|AppleWebKit|Chrome|Safari)[^\s()/]+\/\S+(?= )/g, '')
   // Paketli programda altyapının hazır menüsü ve kısayolları (yenileme, geliştirici araçları) yok.
@@ -399,7 +405,7 @@ if (only) {
     }
     if (granted.first()) await adopt()
     files(); wire(); waits(); notices(); createWindow(); remote.boot(); apply(getSettings()); await control.boot()
-    await chats.list(); if (!usage.seeded()) usage.seed(await chats.docs()); setInterval(chats.trim, 30000); setInterval(() => usage.sample(), 1000); setInterval(() => browse.tidy(chats.working()), 60000); chats.tick(); setInterval(() => chats.tick(), 5000); flows.restore(); void dot(); void flows.tick(); setInterval(() => void flows.tick().catch((e) => console.error('akış zamanı', e)), 20000)
+    await chats.list(); if (!usage.seeded()) usage.seed(await chats.docs()); setInterval(chats.trim, 30000); setInterval(() => usage.sample(), 1000); setInterval(() => browse.tidy(chats.working()), 60000); chats.tick(); setInterval(() => chats.tick(), 5000); flows.restore(); board.boot(); update.tidy(); void dot(); void flows.tick(); setInterval(() => void flows.tick().catch((e) => console.error('akış zamanı', e)), 20000)
   }).catch((e) => { dialog.showErrorBox('TLK Studio açılamadı', String(e?.message ?? e)); app.exit(1) })
   app.on('activate', () => { if (win) show() })
   app.on('window-all-closed', () => app.quit())

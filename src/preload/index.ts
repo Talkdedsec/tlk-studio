@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { Api, AppEvent } from '@shared/types'
 /** Ajanın gözü olan görünmez pencere: yalnız okuyan istekler geçer, kalanı sessizce boş döner. */
 const bak = process.argv.find((x) => x.startsWith('--tlk-bak=:'))?.slice(11)
-const READS = new Set(['settings.get', 'vault.tree', 'vault.read', 'vault.trash', 'chat.open', 'chat.older', 'chat.list', 'agents.providers', 'flow.get', 'files.pictures', 'files.match', 'skills.list', 'usage.get', 'card.get', 'card.fresh', 'plugins.list'])
+const READS = new Set(['settings.get', 'vault.tree', 'vault.read', 'vault.trash', 'chat.open', 'chat.older', 'chat.list', 'agents.providers', 'flow.get', 'files.pictures', 'files.match', 'skills.list', 'usage.get', 'usage.day', 'card.get', 'card.fresh', 'plugins.list'])
 const c = (n: string) => (...a: unknown[]) => (bak === undefined || READS.has(n) ? ipcRenderer.invoke(n, ...a) : Promise.resolve(undefined))
 const group = (g: string, names: string[]) => Object.fromEntries(names.map((n) => [n, c(`${g}.${n}`)]))
 const api = {
@@ -16,13 +16,14 @@ const api = {
   servers: group('servers', ['save', 'remove', 'found', 'adopt']),
   files: group('files', ['list', 'read', 'write', 'find', 'changes', 'diff', 'editor', 'match', 'pictures']),
   skills: group('skills', ['list', 'sources', 'read', 'save', 'remove', 'toggle', 'import', 'folder']),
-  usage: group('usage', ['get', 'limits', 'load', 'memory', 'rest']),
+  board: group('board', ['add', 'edit', 'move', 'remove', 'copies', 'start']), race: group('race', ['check', 'start', 'stop', 'pick']), github: group('github', ['issues', 'preview', 'send']),
+  usage: group('usage', ['get', 'day', 'limits', 'load', 'memory', 'rest']),
   customs: group('customs', ['save', 'remove', 'test']),
   card: group('card', ['get', 'set', 'send', 'emit', 'fresh', 'allow', 'forbid', 'refresh']),
   workspace: group('workspace', ['export', 'import']),
   web: group('web', ['shot', 'device', 'greet', 'mine']),
   external: c('external'),
-  picture: c('picture'), pdf: c('pdf'), update: c('update'), copy: c('copy'), copied: c('copied'),
+  picture: c('picture'), pdf: c('pdf'), update: group('update', ['check', 'install', 'cancel']), copy: c('copy'), copied: c('copied'),
   plugins: group('plugins', ['list', 'install', 'toggle', 'remove', 'sample', 'ready', 'add']),
   remote: group('remote', ['get', 'toggle', 'renew', 'unpair']),
   openWindow: c('openWindow'),

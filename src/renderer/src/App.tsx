@@ -4,7 +4,7 @@ import { hueOf } from './hue'
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, PanelLeft, PanelRight, Plus, Puzzle, Sparkles, X } from './icons'
 import { baseOf, dirOf, extOf } from '@shared/canvas'
-import { alone, toast, attempt, api, closeTab, dirOfActive, loadCanvas, loadFocus, menu, openTab, patchSettings, renameFile, sameKey, useS } from './store'
+import { alone, toast, attempt, api, closeTab, dirOfActive, loadCanvas, loadFocus, menu, openTab, patchSettings, prefsAt, renameFile, sameKey, useS } from './store'
 import { Body, Term, Web, askUrl } from './Cards'
 import { Canvas } from './Canvas'
 import { Guard } from './Guard'
@@ -18,6 +18,7 @@ import { Tip } from './Tip'
 import { Wall, useWall } from './Wall'
 import { Sidebar, iconOf, newItems } from './Sidebar'
 import { Ask, Diff, Review, Menu, Palette, Sure, Toast, Zoom } from './Overlays'
+import { Send } from './Send'
 import { Dock } from './Dock'
 import { AgentPages } from './AgentPages'
 import { Tour } from './Tour'
@@ -25,10 +26,11 @@ import { onKey, hint } from './keys'
 import { chatMenu } from './Chat'
 
 // Az açılan ekranlar ilk kullanıldığında yüklenir.
+const Day = lazy(() => import('./Day').then((m) => ({ default: m.Day })))
 const Prefs = lazy(() => import('./Prefs').then((m) => ({ default: m.Prefs })))
-const plug = (t: string) => /^(eklenti|sohbet|ana):/.test(t)
-const host = (u: string) => { if (u === 'ana:') return 'Ana sayfa'; if (u.startsWith('sohbet:')) return `${baseOf(u.slice(7))} · terminal`; if (plug(u)) { const n = u.slice(8).replaceAll('-', ' '); return n[0].toLocaleUpperCase(LOC) + n.slice(1) } try { return new URL(u).host } catch { return u } }
-const Page = ({ path, active }: { path: string; active: boolean }) => (path === 'ana:' ? <Home /> : path.startsWith('sohbet:') ? <div className="page-wrap"><Term id={path} of="" /></div> : plug(path) ? <PluginPage id={path.slice(8)} /> : path.startsWith('http') ? <Web url={path} bar /> : extOf(path) === 'canvas' ? <Canvas path={path} active={active} /> : extOf(path) === 'focus' ? <Focus path={path} /> : <div className={`page-wrap ${extOf(path)} ${extOf(path) === 'chat' ? 'tint' : ''}`} style={extOf(path) === 'chat' ? ({ '--tint': hueOf(path) } as React.CSSProperties) : undefined}><Body path={path} page /></div>)
+const plug = (t: string) => /^(eklenti|sohbet|ana|gun):/.test(t)
+const host = (u: string) => { if (u === 'ana:') return 'Ana sayfa'; if (u === 'gun:') return 'Gün özeti'; if (u.startsWith('sohbet:')) return `${baseOf(u.slice(7))} · terminal`; if (plug(u)) { const n = u.slice(8).replaceAll('-', ' '); return n[0].toLocaleUpperCase(LOC) + n.slice(1) } try { return new URL(u).host } catch { return u } }
+const Page = ({ path, active }: { path: string; active: boolean }) => (path === 'ana:' ? <Home /> : path === 'gun:' ? <Suspense><Day /></Suspense> : path.startsWith('sohbet:') ? <div className="page-wrap"><Term id={path} of="" /></div> : plug(path) ? <PluginPage id={path.slice(8)} /> : path.startsWith('http') ? <Web url={path} bar /> : extOf(path) === 'canvas' ? <Canvas path={path} active={active} /> : extOf(path) === 'focus' ? <Focus path={path} /> : <div className={`page-wrap ${extOf(path)} ${extOf(path) === 'chat' ? 'tint' : ''}`} style={extOf(path) === 'chat' ? ({ '--tint': hueOf(path) } as React.CSSProperties) : undefined}><Body path={path} page /></div>)
 
 const idle = (f: () => void) => { const i = requestIdleCallback(f, { timeout: 4000 }); return () => cancelIdleCallback(i) }
 /** Tuval ya da odaktaki sohbetlerden bitmiş ve cevap bekleyenlerin sayısı. */
@@ -49,7 +51,7 @@ const Crumb = ({ path = 'ana:' }: { path?: string }) => {
 const Tabs = () => {
   const s = useS((x) => x.settings), stat = useS((x) => x.stat), [from, setFrom] = useState<string | null>(null)
   const bar = useRef<HTMLDivElement>(null); useEffect(() => { void bar.current?.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [s.active])
-  return <div className="tabs" ref={bar} onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY }}>{s.tabs.map((t) => { const I = t === 'ana:' ? PIX.home : t.startsWith('sohbet:') ? PIX.term : plug(t) ? Puzzle : t.startsWith('http') ? PIX.web : iconOf(t), st = stat[t]
+  return <div className="tabs" ref={bar} onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY }}>{s.tabs.map((t) => { const I = t === 'ana:' ? PIX.home : t === 'gun:' ? PIX.gun : t.startsWith('sohbet:') ? PIX.term : plug(t) ? Puzzle : t.startsWith('http') ? PIX.web : iconOf(t), st = stat[t]
     return <div key={t} data-drop={t} className={`tab ${st ?? ''} ${t === s.active ? 'on' : ''} ${t === s.split ? 'half' : ''}`} draggable onDragStart={(e) => { setFrom(t); e.dataTransfer.setData('atolye', t) }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (from && from !== t) { const l = s.tabs.filter((x) => x !== from); l.splice(s.tabs.indexOf(t), 0, from); void patchSettings({ tabs: l }) } setFrom(null) }} onDragEnd={() => setFrom(null)}
       onClick={() => openTab(t)} onAuxClick={(e) => { if (e.button === 1) closeTab(t) }} onContextMenu={(e) => menu(e, [{ label: 'Kapat', hint: 'Ctrl+W', run: () => closeTab(t) }, { label: 'Diğerlerini kapat', run: () => void patchSettings({ tabs: [t], active: t, split: undefined }) }, { label: 'Yana taşı', run: () => openTab(t, true) }, { label: 'Yeni pencereye taşı', run: () => { closeTab(t); void attempt(api.openWindow(t)) } }, ...(t.startsWith('http') || plug(t) ? [] : [{ label: 'Yeniden adlandır…', run: () => renameFile(t) }, ...(t.endsWith('.chat') ? [{ sep: true, label: '' }, ...chatMenu(t)] : [])])])}>
       <I size={13} /><span>{t.startsWith('http') || plug(t) ? host(t) : baseOf(t)}</span>{(st === 'working' || st === 'needs') && <i className={`dot ${st}`} />}<Badge t={t} /><button title="Kapat" onClick={(e) => { e.stopPropagation(); closeTab(t) }}><X size={12} /></button></div> })}
@@ -65,7 +67,7 @@ export const App = () => {
   }, [s.theme, s.accent, s.scale, s.text, s.density, s.calm, saving])
   // Pildeyken hareket durur; fişe takılınca geri gelir.
   useEffect(() => { let b: any; const f = () => useS.setState({ saving: s.saver !== false && !!b && !b.charging }); void (navigator as any).getBattery?.().then((x: any) => { b = x; f(); b.addEventListener('chargingchange', f) }, () => {}); f(); return () => b?.removeEventListener('chargingchange', f) }, [s.saver])
-  useEffect(() => { if (!s.updates || alone) return; const f = () => { const k = 'son-denetim'; if (Date.now() - +(localStorage.getItem(k) ?? 0) < 864e5) return; localStorage.setItem(k, String(Date.now())); void api.update().then((r) => { if (r.url && r.last && r.last !== r.now) toast(`Yeni sürüm var: ${r.last}`, { label: 'İndirme sayfası', run: () => void api.openExternal(r.url!) }) }, () => {}) }; f(); const t = setInterval(f, 36e5); return () => clearInterval(t) }, [s.updates])
+  useEffect(() => { if (!s.updates || alone) return; const f = () => { const k = 'son-denetim'; if (Date.now() - +(localStorage.getItem(k) ?? 0) < 864e5) return; localStorage.setItem(k, String(Date.now())); void api.update.check().then((r) => { if (r.last && r.last !== r.now) toast(`Yeni sürüm var: ${r.last}`, r.size ? { label: 'Güncelle', run: () => prefsAt('system') } : { label: 'İndirme sayfası', run: () => void api.openExternal(r.url!) }) }, () => {}) }; f(); const t = setInterval(f, 36e5); return () => clearInterval(t) }, [s.updates])
   // Seçili görünüm eklentisinin renkleri
   useEffect(() => {
     const r = document.documentElement; let on = true
@@ -96,6 +98,6 @@ export const App = () => {
       <div className="stagearea"><div className="pane" style={{ flex: s.split ? part : 1 }} onPointerDownCapture={() => setHot(0)} onFocusCapture={() => setHot(0)}>{s.active ? <Guard key={sameKey(s.active)}><Page path={s.active} active={!s.split || !hot} /></Guard> : <Guard key="ana"><Home /></Guard>}</div>
         {s.split && <><i className="grip mid" onPointerDown={slide} /><div className="pane" style={{ flex: 1 - part }} onPointerDownCapture={() => setHot(1)} onFocusCapture={() => setHot(1)}><button className="unsplit" title="Yan görünümü kapat" onClick={() => void patchSettings({ split: undefined })}><X size={13} /></button><Guard key={sameKey(s.split)}><Page path={s.split} active={!!hot} /></Guard></div></>}{dock && <Guard><Dock /></Guard>}</div><AgentPages />
     </main>
-    <Menu /><Palette /><Past />{prefs && <Guard><Suspense><Prefs /></Suspense></Guard>}<Ask /><Diff /><Review /><Zoom /><Sure /><Tour /><Install /><Toast /><Tip />
+    <Menu /><Palette /><Past />{prefs && <Guard><Suspense><Prefs /></Suspense></Guard>}<Ask /><Diff /><Review /><Send /><Zoom /><Sure /><Tour /><Install /><Toast /><Tip />
   </div>
 }

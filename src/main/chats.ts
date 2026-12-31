@@ -441,12 +441,16 @@ export const copy = async (path: string, act: 'start' | 'status' | 'bring' | 'dr
   if (act === 'bring') { const r = await copies.bring(d.copy); d.copy = { ...d.copy, base: r.base }; settle(); return { files: r.files } }
   drop(l); await restCodex(); const note = await copies.drop(d.copy); d.cwd = d.copy.cwd; d.copy = undefined; fresh(); settle(); return { files: 0, note }
 }
+/** Kopyaya not düşer. pr: açılan istek, sonraki gönderim onu günceller; race: ait olduğu yarış. */
+export const mark = async (path: string, x: { pr?: string; race?: string }) => { const l = await get(path), d = l.s.doc; if (!d.copy) return; d.copy = { ...d.copy, ...x }; push(l, { doc: { copy: d.copy } }); save(l, true) }
 /** En son kullanılan yardımcı sohbet; yoksa açar. */
 export const helper = async () => {
   await list()
   const l = [...heads].filter(([, h]) => h.role === 'yardimci').sort((a, b) => b[1].ts - a[1].ts)[0]
   return l ? l[0] : vault.create('', 'Yardımcı', '.chat', JSON.stringify(newDoc({ role: 'yardimci' }), null, 1))
 }
+/** Verilen andan sonra dokunulmuş sohbetler. */
+export const since = async (t: number) => { const out: { path: string; doc: ChatDoc; status?: string; queue: number }[] = []; for (const e of await chatFiles()) { const l = live.get(e.path); if (!l && e.mtime < t) continue; try { out.push({ path: e.path, doc: l?.s.doc ?? parse(await vault.read(e.path)), status: l?.s.status, queue: l?.s.queue.length ?? 0 }) } catch { /* bozuk sohbet atlanır */ } } return out }
 /** Sohbet dosyaları diskteki haliyle. */
 export const docsAt = async () => { const out: [string, ChatDoc][] = []; for (const { path } of await chatFiles()) try { out.push([path, parse(await vault.read(path))]) } catch { /* bozuk sohbet atlanır */ } return out }
 export const docs = async () => { const out: ChatDoc[] = []; for (const p of (await chatFiles()).map((e) => e.path)) try { out.push(live.get(p)?.s.doc ?? parse(await vault.read(p))) } catch { /* bozuk sohbet atlanır */ } return out }

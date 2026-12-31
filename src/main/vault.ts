@@ -12,7 +12,7 @@ import { low, put } from './disk'
 import * as granted from './granted'
 
 const KEEP = 3 * 864e5
-const SHOWN = new Set(['.canvas', '.chat', '.md', '.focus', '.html', '.term', '.sketch', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'])
+const SHOWN = new Set(['.canvas', '.chat', '.md', '.focus', '.html', '.term', '.sketch', '.pano', '.yaris', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'])
 export const HEAVY = new Set(['node_modules', '.git', '.next', 'dist', 'out', 'build', 'target', '.venv', '__pycache__', '.ssh', '.aws', '.gnupg', '.kube', '.docker'])
 /** Kasada yalnız bunlar gizlenir; “build” ya da “out” adlı klasör kullanıcının kendi klasörü olabilir. */
 const HIDE = new Set(['node_modules', '__pycache__'])
@@ -122,7 +122,7 @@ export const merge = async (p: string, text: string, base: string) => {
 }
 const allCanvases = async () => {
   const out: string[] = []
-  const walk = (es: VaultEntry[]) => es.forEach((e) => (e.dir ? walk(e.children!) : /\.(canvas|focus)$/.test(e.path) && out.push(e.path)))
+  const walk = (es: VaultEntry[]) => es.forEach((e) => (e.dir ? walk(e.children!) : /\.(canvas|focus|pano|yaris)$/.test(e.path) && out.push(e.path)))
   walk(await tree()); return out
 }
 /** Taşınan dosyayı gösteren tuval ve odakları yeni yola çevirir. */
@@ -133,6 +133,8 @@ const relink = async (from: string, to: string | null) => {
     try {
       const raw = await read(c), d = JSON.parse(raw)
       if (Array.isArray(d.nodes)) for (const n of d.nodes) if (n.file && fix(n.file)) n.file = fix(n.file)
+      for (const x of [d.tasks, d.runs]) if (Array.isArray(x)) for (const t of x) if (t?.chat && fix(t.chat)) t.chat = fix(t.chat)
+      if (d.pick && fix(d.pick)) d.pick = fix(d.pick)
       if (d.main) d.main = fix(d.main) ?? undefined
       if (Array.isArray(d.items)) d.items = d.items.map((i: string) => fix(i)).filter(Boolean)
       const leaf = (x: any): any => (typeof x === 'string' ? fix(x) ?? x : x && typeof x === 'object' ? { ...x, a: leaf(x.a), b: leaf(x.b) } : x); if (d.cut) d.cut = leaf(d.cut)

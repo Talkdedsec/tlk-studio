@@ -52,7 +52,7 @@ export interface ChatDoc {
   messages: Message[]
 }
 /** Sohbetin kendi çalışma kopyası (git worktree). base: ana klasöre en son getirilen hal. */
-export interface Copy { dir: string; repo: string; branch: string; base: string; from: string; cwd?: string }
+export interface Copy { dir: string; repo: string; branch: string; base: string; from: string; cwd?: string; /** GitHub'a gönderildiyse isteğin adresi. */ pr?: string; /** Yarış için açıldıysa o yarışın kimliği. */ race?: string }
 /** Programın kendi geçmişindeki, TLK Studio dışında başlamış olabilecek konuşma. */
 export interface Past { provider: 'claude' | 'codex'; id: string; title: string; ts: number }
 export interface Skill { id: string; name: string; description: string; source: string }
@@ -78,6 +78,17 @@ export interface CanvasEdge { id: string; fromNode: string; toNode: string; from
 export interface CanvasDoc { nodes: CanvasNode[]; edges: CanvasEdge[] }
 export type FocusView = 'tiles' | 'free' | 'stage' | 'strip' | 'wall'
 export interface FocusDoc { v: 1; view: FocusView; items: string[]; main?: string; /** Döşemede sütun ve satır payları. */ cols?: number[]; rows?: number[]; /** Serbest düzen. */ cut?: Cut }
+/** Görev panosu. */
+export interface Task { id: string; title: string; text?: string; col: 'todo' | 'run' | 'done'; ts: number; chat?: string; provider?: Provider; state?: 'needs' | 'error'; /** Son cevabın başı ya da hata. */ note?: string; issue?: { no: number; url: string }; pr?: string }
+export interface BoardDoc { v: 1; /** Her görev klasörün ayrı kopyasında yapılsın. */ copy?: boolean; tasks: Task[] }
+/** Yan yana yarış; pick: seçilen sohbet, shut: kopyalar kaldırıldı. */
+export interface RaceDoc { v: 1; id?: string; text: string; runs: { chat: string; provider: Provider }[]; pick?: string; shut?: boolean }
+export interface Issue { no: number; title: string; text: string; url: string; labels: string[] }
+/** GitHub'a gidecekler. others: bu işten önce yapılmış ama gönderilmemiş kayıtlar; risky: gizli bilgi olabilecek dosyalar. */
+export interface Outgoing { repo: string; base: string; branch: string; pr?: string; files: { path: string; add: number; del: number }[]; others: string[]; risky: string[]; mark: string }
+export interface DaySum { day: string; by: { provider: Provider; tokens: number; turns: number; ms: number }[]; chats: { path: string; providers: Provider[]; turns: number; tokens: number; ms: number; files: number; add: number; del: number; ask: string; last: string; ts: number }[]; /** Yarım kalanlar. */ open: { path: string; title?: string; why: string }[] }
+/** size: programın kendisi kurabiliyorsa inecek dosyanın boyu; yoksa yalnız sayfa açılır. */
+export interface NewVersion { now: string; last?: string; url?: string; none?: boolean; size?: number }
 export interface TermDoc { v: 1; cwd?: string; start?: string; /** Akışta sırası gelince çalışan sabit komut. */ step?: string }
 
 export interface VaultEntry { path: string; name: string; dir: boolean; link?: string; mtime: number; children?: VaultEntry[] }
@@ -233,7 +244,10 @@ export interface Api {
   }
   files: { list(of: string, dir: string): Promise<FileRow[]>; read(of: string, p: string, since?: number): Promise<{ path: string; text?: string; image?: string; mtime: number; big?: boolean; /** UTF-8 değil: yalnız okunur. */ old?: boolean; same?: boolean }>; write(of: string, p: string, text: string, mtime: number): Promise<number>; find(of: string, p: string): Promise<{ path: string; line?: number } | null>; changes(of: string): Promise<{ path: string; state: string }[]>; diff(of: string, p: string): Promise<string>; editor(of: string, p: string, line?: number): Promise<void>; match(of: string, q: string): Promise<FileRow[]>; pictures(of: string, list: string[]): Promise<string[]> }
   skills: { list(): Promise<Skill[]>; sources(): Promise<{ id: string; name: string; count: number }[]>; read(id: string): Promise<string>; save(name: string, text: string): Promise<void>; remove(id: string): Promise<void>; toggle(id: string, on: boolean): Promise<Settings>; import(): Promise<number>; folder(): Promise<string | null> }
-  usage: { get(): Promise<Usage>; limits(): Promise<Limit[]>; load(): Promise<{ total: number; free: number; own: number; cpu: number; agents: string[] }>; /** Ajanların tuttuğu bellek; 'codex:' ortak süreçtir. */ memory(): Promise<{ path: string; bytes: number }[]>; rest(path: string): Promise<void> }
+  board: { add(path: string, l: { title: string; text?: string; issue?: Task['issue'] }[]): Promise<Task[]>; edit(path: string, id: string, x: { title?: string; text?: string }): Promise<void>; move(path: string, id: string, col: Task['col'], before?: string): Promise<void>; remove(path: string, id: string): Promise<void>; copies(path: string, on: boolean): Promise<void>; start(path: string, id: string, p?: Provider): Promise<string> }
+  race: { check(path: string): Promise<{ ok: boolean; why?: string; dirty: number }>; start(path: string, text: string, who: Provider[]): Promise<void>; stop(path: string): Promise<void>; pick(path: string, chat?: string): Promise<{ files: number; left: string[] }> }
+  github: { issues(path: string): Promise<{ repo: string; list: Issue[] }>; preview(chat: string): Promise<Outgoing>; send(chat: string, title: string, body: string, mark: string): Promise<{ url: string }> }
+  usage: { get(): Promise<Usage>; day(d?: string): Promise<DaySum>; limits(): Promise<Limit[]>; load(): Promise<{ total: number; free: number; own: number; cpu: number; agents: string[] }>; /** Ajanların tuttuğu bellek; 'codex:' ortak süreçtir. */ memory(): Promise<{ path: string; bytes: number }[]>; rest(path: string): Promise<void> }
   customs: { save(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<Settings>; remove(id: Provider): Promise<Settings>; /** Bağlantıyı dener. */ test(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<{ ok: boolean; chat?: boolean; models?: number; why?: string }> }
   card: { get(path: string): Promise<unknown>; set(path: string, data: unknown): Promise<void>; send(path: string, text: string): Promise<string>; emit(path: string, text: string): Promise<boolean>; fresh(path: string): Promise<FreshInfo | null>; allow(path: string, hash: string, every: number): Promise<void>; forbid(path: string): Promise<void>; refresh(path: string): Promise<void> }
   workspace: { export(): Promise<string | null>; import(): Promise<string | null> }
@@ -266,7 +280,7 @@ export interface Api {
   }
   pdf(name: string, html: string): Promise<string | null>
   /** Yayınlanmış son sürüm; henüz yayın yoksa none. */
-  update(): Promise<{ now: string; last?: string; url?: string; none?: boolean }>
+  update: { check(): Promise<NewVersion>; install(): Promise<void>; cancel(): Promise<void> }
   openExternal(url: string): Promise<void>
   pathOf(f: File): string
   on(cb: (e: AppEvent) => void): () => void
@@ -287,3 +301,5 @@ export type AppEvent =
   | { type: 'web'; of: string; open: boolean }
   | { type: 'remote'; state: RemoteState }
   | { type: 'voice'; state: VoiceState }
+  /** Güncelleme dosyasının inişi. */
+  | { type: 'update'; got: number; size: number }

@@ -17,11 +17,11 @@ interface S {
   palette: boolean; prefs: boolean; ask: { title: string; value: string; multi?: boolean; color?: boolean; /** Boş bırakılabilir. */ bare?: boolean; ok: string; run: (v: string) => void } | null
   /** Okunamayan dosyalar ve nedeni. */ bad: Record<string, string>
   /** Kurulum penceresi açık olan yapay zekâ. */ kur: Provider | null
-  dock: boolean; dockKind: 'term' | 'web' | 'files' | 'helper'; /** Ajanların açtığı sayfalar ve yan panelde seçili olan; boşsa kullanıcının kendi sayfası. */ webs: string[]; webOf: string; file: { of: string; path: string; line?: number } | null; fill: { path: string; text: string } | null; page: string; past: string | null; zoom: string | null; zooms: string[]; sure: { title: string; detail?: string; ok: string; run: () => void } | null; skillsN: number; side: boolean; diff: { path: string; msg: string; file: string } | null; review: string | null; goto: { path: string; n: number } | null; /** Aramada bulunan ileti; sohbet oraya kayar. */ spot: { path: string; msg: string } | null; /** Kenar çubuğunda birlikte seçilen dosyalar. */ rows: string[]; /** Bilgisayar pilde ve tasarruf açık. */ saving: boolean; edited: Record<string, number>
+  dock: boolean; dockKind: 'term' | 'web' | 'files' | 'helper'; /** Ajanların açtığı sayfalar ve yan panelde seçili olan; boşsa kullanıcının kendi sayfası. */ webs: string[]; webOf: string; file: { of: string; path: string; line?: number } | null; fill: { path: string; text: string } | null; page: string; past: string | null; zoom: string | null; zooms: string[]; sure: { title: string; detail?: string; ok: string; run: () => void } | null; skillsN: number; side: boolean; diff: { path: string; msg: string; file: string } | null; review: string | null; /** GitHub'a gönderme penceresi. */ gonder: { chat: string; title?: string; body?: string } | null; goto: { path: string; n: number } | null; /** Aramada bulunan ileti; sohbet oraya kayar. */ spot: { path: string; msg: string } | null; /** Kenar çubuğunda birlikte seçilen dosyalar. */ rows: string[]; /** Bilgisayar pilde ve tasarruf açık. */ saving: boolean; edited: Record<string, number>
 }
 export const useS = create<S>(() => ({
   settings: null as unknown as Settings, tree: [], paths: new Set(), stat: {}, chats: {}, recent: [], flows: {}, canv: {}, focus: {}, providers: [], models: {}, sel: [], toast: null, menu: null,
-  palette: false, prefs: false, kur: null, ask: null, dock: false, dockKind: 'term', webs: [], webOf: '', file: null, fill: null, page: 'ai', past: null, zoom: null, zooms: [], sure: null, bad: {}, skillsN: 0, side: true, diff: null, review: null, goto: null, spot: null, rows: [], saving: false, edited: {}
+  palette: false, prefs: false, kur: null, ask: null, dock: false, dockKind: 'term', webs: [], webOf: '', file: null, fill: null, page: 'ai', past: null, zoom: null, zooms: [], sure: null, bad: {}, skillsN: 0, side: true, diff: null, review: null, gonder: null, goto: null, spot: null, rows: [], saving: false, edited: {}
 }))
 const set = useS.setState
 export const get = useS.getState
@@ -78,7 +78,7 @@ export const alone = decodeURIComponent(location.hash.slice(1))
 /** Ajan için resmi alınan görünmez pencere; dolu ise tuvalde yalnız o karta bakılır. */
 export const looking = (window as unknown as { bakis?: string }).bakis
 if (looking !== undefined) document.documentElement.classList.add('bakis')
-const isPage = (t?: string) => !!t && /^(https?|eklenti|sohbet|ana):/.test(t)
+const isPage = (t?: string) => !!t && /^(https?|eklenti|sohbet|ana|gun):/.test(t)
 const mine = ({ tabs: _t, active: _a, split: _s, views: _v, ...rest }: Partial<Settings>) => rest
 export const patchSettings = async (p: Partial<Settings>) => { set((s) => ({ settings: { ...s.settings, ...p } })); const q = alone ? mine(p) : p; if (Object.keys(q).length) await attempt(api.settings.set(q)) }
 let vt: ReturnType<typeof setTimeout>
@@ -132,15 +132,15 @@ export const undo = (path: string, back = true) => {
   set((s) => ({ sel: [], canv: { ...s.canv, [path]: { base: c.base, doc, ...(back ? { undo: from.slice(0, -1), redo: [...c.redo, now] } : { undo: [...c.undo, now], redo: from.slice(0, -1) }) } } })); void persist(path)
 }
 export const node = (path: string, nid: string, p: Partial<CanvasNode>, m = true) => edit(path, (d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === nid ? { ...n, ...p, atolye: p.atolye ? { ...n.atolye, ...p.atolye } : n.atolye } : n)) }), m)
-export const SIZE: Record<string, [number, number]> = { chat: [420, 560], md: [340, 300], html: [420, 360], term: [560, 340], canvas: [300, 200], focus: [300, 200], sketch: [600, 440] }
+export const SIZE: Record<string, [number, number]> = { chat: [420, 560], md: [340, 300], html: [420, 360], term: [560, 340], canvas: [300, 200], focus: [300, 200], sketch: [600, 440], pano: [860, 460], yaris: [900, 560] }
 export const place = (path: string, file: string, x: number, y: number, size?: [number, number]) => {
   const [w, h] = size ?? SIZE[extOf(file)] ?? [320, 240], nid = id()
   edit(path, (d) => { const old = d.nodes.find((n) => n.file === file); return old ? { ...d, nodes: d.nodes.map((n) => (n === old ? { ...n, x: Math.round(x), y: Math.round(y) } : n)) } : { ...d, nodes: [...d.nodes, { id: nid, type: 'file', file, x: Math.round(x), y: Math.round(y), width: w, height: h }] } })
   const n = get().canv[path].doc.nodes.find((q) => q.file === file)!; set({ sel: [n.id] }); return n.id
 }
-export const make = async (dir: string, kind: 'chat' | 'md' | 'canvas' | 'term' | 'focus' | 'sketch' | 'html', name?: string, text?: string) => {
-  const def = { chat: 'Yeni sohbet', md: 'Yeni not', canvas: 'Yeni tuval', term: 'Terminal', focus: 'Odak', sketch: 'Çizim', html: 'Kart' }[kind]
-  const body = text ?? { chat: '', md: `# ${name ?? 'Yeni not'}\n\n`, canvas: '{"nodes":[],"edges":[]}', term: '{"v":1}', focus: '{"v":1,"view":"tiles","items":[]}', sketch: '{"v":1,"shapes":[]}', html: '' }[kind]
+export const make = async (dir: string, kind: 'chat' | 'md' | 'canvas' | 'term' | 'focus' | 'sketch' | 'html' | 'pano' | 'yaris', name?: string, text?: string) => {
+  const def = { chat: 'Yeni sohbet', md: 'Yeni not', canvas: 'Yeni tuval', term: 'Terminal', focus: 'Odak', sketch: 'Çizim', html: 'Kart', pano: 'Görev panosu', yaris: 'Yarış' }[kind]
+  const body = text ?? { chat: '', md: `# ${name ?? 'Yeni not'}\n\n`, canvas: '{"nodes":[],"edges":[]}', term: '{"v":1}', focus: '{"v":1,"view":"tiles","items":[]}', sketch: '{"v":1,"shapes":[]}', html: '', pano: '{"v":1,"tasks":[]}', yaris: '{"v":1,"text":"","runs":[]}' }[kind]
   const p = await attempt(api.vault.create(dir, name ?? def, '.' + kind, body)); if (p) void refresh(); return p
 }
 
