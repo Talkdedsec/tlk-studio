@@ -1,0 +1,35 @@
+name: release
+
+# Publishes the files of a build that already passed every check. Nothing is rebuilt here.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the finished build run
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          read -r result sha branch event name <<< "$(gh run view "$RUN" --json conclusion,headSha,headBranch,event,workflowName --jq '[.conclusion,.headSha,.headBranch,.event,.workflowName]|join(" ")')"
+          [ "$result $branch $event $name" = "success main push build" ]
+          v=$(gh api "repos/$GH_REPO/contents/package.json?ref=$sha" -H 'Accept: application/vnd.github.raw' | jq -r .version)
+          for n in windows linux macos macos-intel; do gh run download "$RUN" -n "TLK-Studio-$n" -D "files/$n"; done
+          # The Intel image comes from the machine that opened it.
+          rm files/macos/*-x64.dmg
+          test "$(find files -type f | wc -l)" = 6
+          gh release create "v$v" --target "$sha" --title "TLK Studio $v" --notes-file ".github/releases/$v.md" $(find files -type f)
