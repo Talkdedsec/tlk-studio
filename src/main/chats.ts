@@ -39,7 +39,7 @@ const onHalt: Halt[] = []
 export const whenHalted = (f: Halt) => { onHalt.push(f) }
 
 export const newDoc = (p: Partial<ChatDoc> = {}): ChatDoc => { const s = getSettings(), provider = p.provider ?? s.provider; return { v: 1, provider, model: s.models[provider], permission: s.permission, sessions: {}, messages: [], ...p } }
-const parse = (raw: string): ChatDoc => { const d = JSON.parse(raw || '{}'); const x = newDoc(d); x.messages = Array.isArray(d.messages) ? d.messages : []; x.sessions ??= {}; if (x.copy && !copies.ours(x.copy)) { x.cwd = typeof x.copy.cwd === 'string' ? x.copy.cwd : undefined; delete x.copy } if (!known(x.provider)) x.provider = getSettings().provider; if (!(Number.isInteger(x.level) && x.level! > 0)) delete x.level; if (!['full', 'auto', 'edits', 'ask', 'read'].includes(x.permission)) x.permission = 'ask'; return x }
+const parse = (raw: string): ChatDoc => { const d = JSON.parse(raw || '{}'); const x = newDoc(d); x.messages = Array.isArray(d.messages) ? d.messages : []; x.sessions ??= {}; if (x.copy) { const o = x.copy, c = typeof o === 'object' ? copies.found(o) : undefined; if (!c) delete x.copy; else if (c !== o) { x.cwd = x.cwd?.startsWith(o.dir) ? c.dir + x.cwd.slice(o.dir.length) : c.dir; x.copy = c } } if (!known(x.provider)) x.provider = getSettings().provider; if (!(Number.isInteger(x.level) && x.level! > 0)) delete x.level; if (!['full', 'auto', 'edits', 'ask', 'read'].includes(x.permission)) x.permission = 'ask'; return x }
 
 const where = (path: string, d: ChatDoc) => d.cwd ?? (d.role === 'yardimci' ? helperDir() : vault.workdir(path))
 /** Dosyanın çalıştığı klasör: sohbetse kendi klasörü, değilse üstündeki bağlı klasör. */
@@ -222,6 +222,8 @@ const turn = async (l: Live, text: string, by?: string, skills?: string[]) => {
   l.mates = new Set()
   for (const o of live.values()) if (o !== l && o.cur && low(o.s.cwd) === low(l.s.cwd)) { l.mates.add(baseOf(o.s.path)); o.mates?.add(baseOf(l.s.path)) }
   try {
+    // Kopyası bulunamayan sohbet sessizce ana klasöre geçmez; kararı kullanıcı verir.
+    if (d.copy && !copies.alive(d.copy)) throw new Error('Bu sohbetin ayrı kopyası bulunamadı, ileti gönderilmedi. Ana klasörde sürdürmek için üstteki “Ana klasörde çalış” düğmesine bas')
     pre.push(...(skills ?? []).map(attach))
     await room(l); if (l.cur !== bot) return
     const before = await undo.snapshot(l.s.cwd); if (l.cur !== bot) return
@@ -472,8 +474,9 @@ export const tick = (now = Date.now()) => {
 }
 export const copyDiff = async (path: string) => { const l = await get(path); return l.s.doc.copy ? copies.diff(l.s.doc.copy) : [] }
 /** Kendi kopyada çalışma: başlat, durumuna bak, değişiklikleri ana klasöre getir, bitir. */
-export const copy = async (path: string, act: 'start' | 'status' | 'bring' | 'drop' | 'commit', text?: string): Promise<{ files: number; note?: string }> => {
+export const copy = async (path: string, act: 'start' | 'status' | 'bring' | 'drop' | 'commit', text?: string): Promise<{ files: number; note?: string; lost?: boolean }> => {
   const l = await get(path), d = l.s.doc
+  if (act === 'status' && d.copy && !copies.alive(d.copy)) return { files: 0, lost: true }
   if (act === 'status') return d.copy ? copies.status(d.copy) : { files: 0 }
   if (on(l)) throw new Error('Önce yapay zekâyı durdur')
   const settle = () => { drop(l); l.s.cwd = where(path, d); push(l, { doc: { copy: d.copy, cwd: d.cwd, carry: d.carry }, meta: { cwd: l.s.cwd } }); save(l, true) }
@@ -482,7 +485,7 @@ export const copy = async (path: string, act: 'start' | 'status' | 'bring' | 'dr
   if (!d.copy) throw new Error('Bu sohbetin ayrı kopyası yok')
   if (act === 'commit') { const n = await copies.commit(d.copy, text?.trim() || baseOf(path)); return { files: n, note: n ? `${n} dosya ${d.copy.branch} dalına işlendi` : 'İşlenecek yeni değişiklik yok' } }
   if (act === 'bring') { const r = await copies.bring(d.copy); d.copy = { ...d.copy, base: r.base }; settle(); return { files: r.files } }
-  drop(l); await restCodex(); const note = await copies.drop(d.copy); d.cwd = d.copy.cwd; d.copy = undefined; fresh(); settle(); return { files: 0, note }
+  drop(l); await restCodex(); const note = copies.alive(d.copy) ? await copies.drop(d.copy) : void (await copies.drop(d.copy).catch(() => {})); d.cwd = typeof d.copy.cwd === 'string' ? d.copy.cwd : undefined; d.copy = undefined; fresh(); settle(); return { files: 0, note }
 }
 /** Kopyaya not düşer. pr: açılan istek, sonraki gönderim onu günceller; race: ait olduğu yarış. */
 export const mark = async (path: string, x: { pr?: string; race?: string }) => { const l = await get(path), d = l.s.doc; if (!d.copy) return; d.copy = { ...d.copy, ...x }; push(l, { doc: { copy: d.copy } }); save(l, true) }

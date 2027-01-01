@@ -260,7 +260,7 @@ export interface Api {
     unlater(path: string, id: string): Promise<void>
     /** Hak dolunca yarıda kalan turu sonra ya da başka yapay zekâ veya hesapla sürdürür. */
     again(path: string, message: string, how: { at?: number; provider?: Provider; account?: string | null }): Promise<void>
-    copy(path: string, act: 'start' | 'status' | 'bring' | 'drop' | 'commit', text?: string): Promise<{ files: number; note?: string }>
+    copy(path: string, act: 'start' | 'status' | 'bring' | 'drop' | 'commit', text?: string): Promise<{ files: number; note?: string; /** Kopyanın klasörü bu bilgisayarda yok. */ lost?: boolean }>
     assistant(): Promise<string>
     /** Özel sekmeyi geliştiren sohbet; yoksa açılır. */
     tab(path: string): Promise<string>

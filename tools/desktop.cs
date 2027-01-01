@@ -237,7 +237,7 @@ static class Masa {
     if (k == 3) Msg(b, 0xF1, new IntPtr(was == ToggleState.On ? 0 : 1), IntPtr.Zero, 2, 3000, out r);
     if (k == 0xB) { var g = new Guid("00020400-0000-0000-C000-000000000046"); object o; if (AccessibleObjectFromWindow(b, 0xFFFFFFFC, ref g, out o) != 0 || o == null || !Quick(() => ((dynamic)o).accDoDefaultAction(0))) return false; }
     else if (!PostMessage(up, 0x111, new IntPtr(GetDlgCtrlID(b) & 0xFFFF), b)) return false;
-    for (var i = 0; i < 20; i++) { Thread.Sleep(30); if (x.Current.ToggleState != was) return true; } return false;
+    for (var i = 0; i < 20; i++) { Thread.Sleep(30); if (x.Current.ToggleState != was) break; } return true; // Gönderildi: durum değişmese de ikinci kez basılmaz.
   }
   static bool Soft(AutomationElement e) {
     object p;

@@ -96,3 +96,9 @@ test('telefonda cevap biçimli ve güvenli basılır', async () => {
   expect(md('**a** ve `b`\n\n| x | y |\n|---|---|\n| 1 | 2 |\n\n1. bir\n2. iki\n\n```\nk*d\n```', '').html).toBe('<div><p><b>a</b> ve <code>b</code></p><div><table><tr><th>x</th><th>y</th></tr><tr><td>1</td><td>2</td></tr></table></div><ol><li>bir</li><li>iki</li></ol><pre>k*d\n</pre></div>')
   expect(md('<img src=x onerror=alert(1)> [a](javascript:x)', '').html).toBe('<div><p>&lt;img src=x onerror=alert(1)> <u>a</u></p></div>')
 })
+test('ayrı kopyası bulunamayan sohbet sessizce ana klasörde çalışmaz', async () => {
+  const gone = join(base, 'yok', 'kopyalar', 'x-1a2b'), p = v.create('', 'Kayip', '.chat', JSON.stringify({ v: 1, provider: 'claude', permission: 'ask', cwd: gone, messages: [], copy: { dir: gone, repo: dir, branch: 'tlk/x-1a2b', from: 'a'.repeat(40), base: 'b'.repeat(40) } }))
+  const o = await c.open(p); expect(o.doc.copy?.dir).toBe(gone); expect(o.cwd).toBe(gone); expect(await c.copy(p, 'status')).toMatchObject({ lost: true })
+  await c.send(p, 'selam'); expect((await c.open(p)).doc.messages.at(-1)?.error).toContain('ayrı kopyası bulunamadı')
+  await c.copy(p, 'drop'); const n = await c.open(p); expect(n.doc.copy).toBeUndefined(); expect(n.cwd).not.toBe(gone)
+})

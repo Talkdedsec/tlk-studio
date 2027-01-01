@@ -10,6 +10,10 @@ const add = (name, from) => {
   for (const n of Object.keys(j.dependencies ?? {})) add(n, d)
 }
 for (const n of start) add(n, root)
+// node-pty'nin Windows'ta yanında getirdiği programlar
+const pty = path.join(root, 'node_modules/node-pty')
+seen.set('winpty', `winpty (winpty.dll and winpty-agent.exe, shipped with node-pty)\nLicense: MIT\nhttps://github.com/rprichard/winpty\n\n${fs.readFileSync(path.join(pty, 'deps/winpty/LICENSE'), 'utf8').trim()}`)
+seen.set('conpty', `Windows Terminal (conpty.dll and OpenConsole.exe, shipped with node-pty)\nLicense: MIT\nhttps://github.com/microsoft/terminal\n\nCopyright (c) Microsoft Corporation. All rights reserved.\n\n${/Permission is hereby granted[\s\S]*/.exec(fs.readFileSync(path.join(pty, 'LICENSE'), 'utf8'))[0].split(/\n\s*(?=Copyright|={5}|-{5}|The MIT)/)[0].trim()}`)
 const head = 'TLK Studio includes the open source packages below.\nThese texts and the Electron and Chromium licenses are in the "licenses" folder of the installed program (on a Mac, in Contents/Resources).\nSpeech to text downloads whisper.cpp (MIT) and the Whisper model by OpenAI (MIT) on first use; they are not part of the installer. On a PC with an NVIDIA card the download also contains NVIDIA CUDA runtime libraries, under the NVIDIA CUDA Toolkit EULA.\n'
 fs.writeFileSync(path.join(root, 'THIRD-PARTY.txt'), (head + [...seen.values()].map((x) => `\n${'='.repeat(78)}\n${x}\n`).join('')).replace(/\r\n?/g, '\n'))
 console.log(seen.size, 'paket', [...seen.values()].filter((x) => x.includes('(No license file')).map((x) => x.split('\n').slice(0, 2).join(' ')))

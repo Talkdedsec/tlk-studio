@@ -125,6 +125,7 @@ Bunları ve öteki ana kısayolları Ayarlar’dan değiştirebilirsin.
 - **Telefon sayfası şifreli değildir.** Sen açana kadar kapalıdır, yalnız ev ağın içindir. Telefondan Sınırsız seçilemez.
 - **Sesle yazma için bir kez dosya iner.** Yalnız sen açarsan, en çok 1,3 GB kadar. Mac ve Linux’ta önce bir kez `brew install whisper-cpp` çalıştır. NVIDIA kartla kısa bir cümle yarım saniye kadar sürer, kart yoksa daha uzun.
 - **Uzak klasörlerde bazı özellikler yoktur.** Başka bir makinedeki (SSH) klasörde çalışan sohbetlerde geri alma ve ayrı kopya yoktur. Sunucu bağlantı noktası yönlendirmeye izin veriyorsa programın araçlarını kullanabilirler, her değişikliği önce sana sorarlar.
+- **Değişiklik listesi ve ayrı kopya için Git 2.31 ya da daha yenisi gerekir.**
 - **GitHub işleri `gh` ister.** [GitHub CLI](https://cli.github.com) kurup bir kez giriş yap. Bir dosyada anahtar varmış gibi görünüyorsa gönderim durur, yine de listeye kendin de bak.
 - **Sürüm daha 0.1.** En çok denenen Windows 11’dir. Mac ve Linux sürümleri Apple ve Intel işlemcili Mac’lerde, ayrıca Ubuntu’da otomatik kurulup deneniyor (sohbet, akış ve gerçek bir SSH sunucusu dâhil) ama henüz günlük işte kullanan olmadı. Telefon sayfası ve gerçek mikrofonla konuşma az denendi.
 

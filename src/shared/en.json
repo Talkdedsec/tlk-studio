@@ -2879,5 +2879,11 @@
 "Bu uzun; okuyup ekrandan izin ver.": "This one is long; read it and allow it on the screen.",
 "Mikrofon bağlantısı koptu; söylediğin yazıya çevriliyor": "The microphone disconnected; what you said is being turned into text",
 "Pencere hâlâ açık; bir şey soruyor olabilir.{0}": "The window is still open; it may be asking something.{0}",
-"Bu kopya bu programın açtığı bir kopya değil, dokunulmadı": "This app did not create this copy, so nothing was changed"
+"Bu kopya bu programın açtığı bir kopya değil, dokunulmadı": "This app did not create this copy, so nothing was changed",
+"Bunun için Git 2.31 ya da daha yeni bir sürüm gerekiyor": "This needs Git 2.31 or newer",
+"Projenin Git ayarı okunamadı": "Could not read the project's Git settings",
+"Bu sohbetin ayrı kopyası bulunamadı, ileti gönderilmedi. Ana klasörde sürdürmek için üstteki “Ana klasörde çalış” düğmesine bas": "This chat's separate copy was not found, so the message was not sent. To continue in the main folder, press “Work in the main folder” above",
+"Ayrı kopyanın klasörü bulunamadı": "The separate copy's folder was not found",
+"Sohbet ana klasöre döner; hiçbir dosya silinmez": "The chat goes back to the main folder; no files are deleted",
+"Ana klasörde çalış": "Work in the main folder"
 }

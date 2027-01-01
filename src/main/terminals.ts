@@ -22,5 +22,5 @@ export const resize = (id: string, c: number, r: number) => { try { open_.get(id
 export const kill = (id: string) => { const t = open_.get(id); open_.delete(id); t?.p.kill() }
 /** Terminalin adı ya da yeri değişince çalışan kabuk yeni yola geçer. */
 export const moved = (from: string, to: string) => { for (const [k, t] of [...open_]) { const [, dir, no] = /^dock:(.*)(:\d+)$/.exec(k) ?? [], p = no ? dir : k; if (p !== from && !p.startsWith(from + '/')) continue; const q = to + p.slice(from.length); open_.delete(k); t.id = no ? `dock:${q}${no}` : q; open_.get(t.id)?.p.kill(); open_.set(t.id, t) } }
-export const killIn = (path: string) => { for (const k of [...open_.keys()]) if (k === path || k.startsWith(path + '/')) { kill(k); emit({ type: 'termExit', id: k, gone: true }) } }
+export const killIn = (path: string) => { for (const k of [...open_.keys()]) if (k === path || k.startsWith(path + '/')) kill(k); emit({ type: 'termExit', id: path, gone: true }) }
 export const killAll = () => { for (const id of [...open_.keys()]) kill(id) }

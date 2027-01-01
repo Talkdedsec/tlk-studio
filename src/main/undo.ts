@@ -7,6 +7,7 @@ import { dirname, join, parse, resolve } from 'path'
 import type { TurnUndo } from '@shared/types'
 import { root } from './vault'
 import { isRemote } from './place'
+import { addAll } from './git'
 import { tool } from './which'
 import { low, put } from './disk'
 
@@ -41,7 +42,7 @@ export const snapshot = (cwd: string): Promise<string | null> => {
       }
       // Yarıda kesilen kayıttan kalan kilit; işler sırayla yürüdüğü için şu an kimse kullanmıyor.
       rmSync(join(s, 'index.lock'), { force: true })
-      await git(cwd, ['add', '-A', '--ignore-errors'])
+      await addAll((a) => git(cwd, a), cwd, ['--ignore-errors'])
       return (await git(cwd, ['write-tree'])).trim()
     } catch { return null }
   })

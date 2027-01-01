@@ -125,6 +125,7 @@ You can change these and the other main shortcuts in Settings.
 - **The phone page is not encrypted.** It is off until you turn it on, and it is meant for your home network only. Unrestricted cannot be chosen from a phone.
 - **Voice needs a one-time download.** Up to about 1.3 GB, only when you turn it on. On Mac and Linux, run `brew install whisper-cpp` once first. A short sentence takes about half a second on an NVIDIA card and longer without one.
 - **Remote folders do a little less.** Chats in a folder on another machine (over SSH) have no undo and no separate copy. They can use the app's own tools if the server allows port forwarding, and each change asks you first.
+- **Changes and separate copies need Git 2.31 or newer.**
 - **GitHub features use `gh`.** Install [GitHub CLI](https://cli.github.com) and sign in once. A send is stopped if a file looks like it holds a key, but look at the list yourself too.
 - **It is version 0.1.** Windows 11 is the best tested. The Mac and Linux builds are installed and tried automatically on Apple silicon and Intel Macs and on Ubuntu, including chats, flows and a real SSH server, but nobody has used them day to day yet. The phone page and live microphone have had little testing.
 

@@ -5,7 +5,7 @@ import type { FileRow } from '@shared/types'
 import { fold } from '@shared/canvas'
 import { type Place, cdLine, explain, quote, sshArgs } from './place'
 import { tool } from './which'
-import { offOf } from './git'
+import { KEYS, offOf, OLD_GIT, PROBE } from './git'
 import { HEAVY, SECRET } from './vault'
 // Uzak sunucu: sunucu başına tek ssh bağlantısı açık kalır; dosya işleri oradaki kabuğa yazılır, program araçları aynı bağlantıdan geri yönlendirilir.
 interface Line { run: (script: string, ms?: number) => Promise<{ code: number; out: Buffer }>; port: number; home: string; end: () => void }
@@ -81,7 +81,7 @@ case "$p" in "$b") p=.;; "$b"/*) p="\${p#"$b"/}";; /*) exit 42;; esac
 d=$(dirname -- "$p"); r=$(cd -P -- "./$d" && pwd -P) || exit 44
 w="$b"; [ "$d" = . ] || w="\${b%/}/$d"; [ "$r" = "$w" ] || exit 42
 [ -L "./$p" ] && exit 42`
-const say = (p: Place, code: number) => new Error(({ 41: `Sunucuda bu klasör yok: ${p.path}`, 42: OUT, 43: 'Bu bir klasör değil', 44: 'Bu dosya artık yok', 45: 'Dosya burada açılamayacak kadar büyük (sınır 24 MB)', 46: 'Dosya bu arada değişmiş, kaydedilmedi. Yeniden aç.', 47: 'Dosya sunucuya yazılamadı' } as Record<number, string>)[code] ?? 'Sunucu bu işi yapamadı')
+const say = (p: Place, code: number) => new Error(({ 41: `Sunucuda bu klasör yok: ${p.path}`, 42: OUT, 43: 'Bu bir klasör değil', 44: 'Bu dosya artık yok', 45: 'Dosya burada açılamayacak kadar büyük (sınır 24 MB)', 46: 'Dosya bu arada değişmiş, kaydedilmedi. Yeniden aç.', 47: 'Dosya sunucuya yazılamadı', 48: OLD_GIT } as Record<number, string>)[code] ?? 'Sunucu bu işi yapamadı')
 const ask = async (p: Place, script: string, ms?: number) => { const r = await (await line(p)).run(script, ms); if (r.code) throw say(p, r.code); return r.out }
 const cut = (b: Buffer) => b.toString('utf8').split('\0').filter(Boolean)
 const byName = (x: FileRow, y: FileRow) => +y.dir - +x.dir || x.name.localeCompare(y.name, 'tr', { numeric: true })
@@ -125,10 +125,9 @@ export const match = async (p: Place, q: string): Promise<FileRow[]> => {
   const w = fold(q); return s.rows.filter((e) => fold(w.includes('/') ? e.path : e.name).includes(w)).sort((x, y) => x.path.length - y.path.length).slice(0, 8)
 }
 /** Sunucudaki git; projenin kendi ayarındaki komutlar burada da kapatılır. */
-const git = async (p: Place, script: string) => {
-  const off = offOf((await ask(p, `${cdLine(p.path)} || exit 41\ngit config --show-scope --null --get-regexp '^filter\\..*\\.(clean|smudge|process|required)$'; exit 0`)).toString('utf8'))
-  return (await ask(p, `${cdLine(p.path)} || exit 41\n${Object.entries(off).map(([k, v]) => `export ${k}=${quote(v)}`).join('\n')}\n${script}\nexit 0`)).toString('utf8')
+const git = async (p: Place, script: string, top = '') => {
+  const off = offOf((await ask(p, `${cdLine(p.path)} || exit 41\n${top}\n[ "$(${Object.entries(PROBE).map(([k, v]) => `${k}=${v}`).join(' ')} git config tlk.deneme)" = evet ] || { command -v git >/dev/null && exit 48; exit 0; }\ngit config --show-scope --null --get-regexp ${quote(KEYS)}; [ $? -le 1 ] || exit 48; exit 0`)), {}, '/dev/null')
+  return (await ask(p, `${cdLine(p.path)} || exit 41\n${top}\n${Object.entries(off).map(([k, v]) => `export ${k}=${quote(v)}`).join('\n')}\n${script}\nexit 0`)).toString('utf8')
 }
-export const status = (p: Place) => git(p, 'git -c core.quotepath=false status --porcelain --no-renames -z -uall -- .')
-export const diff = (p: Place, f: string) => { const q = quote(f); return git(p, `t=$(git rev-parse --show-toplevel) || exit 0; cd "$t" || exit 0
-if git ls-files --error-unmatch -- ${q} >/dev/null; then git -c core.quotepath=false diff --no-ext-diff --no-textconv HEAD -- ${q}; elif [ -f ${quote('./' + f)} ] && [ ! -L ${quote('./' + f)} ]; then head -c 2000000 ${quote('./' + f)} | LC_ALL=C sed 's/^/+/'; fi`) }
+export const status = (p: Place) => git(p, 'git -c core.quotepath=false status --porcelain --no-renames --ignore-submodules=dirty -z -uall -- .')
+export const diff = (p: Place, f: string) => { const q = quote(f); return git(p, `if git ls-files --error-unmatch -- ${q} >/dev/null; then git -c core.quotepath=false diff --no-ext-diff --no-textconv --submodule=short --ignore-submodules=dirty HEAD -- ${q}; elif [ -f ${quote('./' + f)} ] && [ ! -L ${quote('./' + f)} ]; then head -c 2000000 ${quote('./' + f)} | LC_ALL=C sed 's/^/+/'; fi`, 't=$(git rev-parse --show-toplevel) || exit 0; cd "$t" || exit 0') }
