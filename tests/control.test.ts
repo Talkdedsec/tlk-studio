@@ -105,7 +105,7 @@ test('akış: ilk gelen bir kez geçer, içerik koşulu ve hakem süzer', async 
   await finish(h, 'henüz değil'); expect(sent.some((x) => x[0] === k)).toBe(false)
   const doc = v.canvasAt(cv); doc.edges[2].atolye = { judge: 'İyi mi?' }; v.writeNow(cv, JSON.stringify(doc)); sent.length = 0
   await fl.start(cv, 'g', 'yaz', false); await beat(150); await finish(a, 'x'); await beat(150); await finish(h, 'sonuç'); await beat(200)
-  const j = sent.find((x) => x[0].startsWith('Hakem'))![0]; expect(sent.some((x) => x[0] === k)).toBe(false); await finish(j, 'Bakıldı\nEVET'); await beat(150); expect(sent.some((x) => x[0] === k)).toBe(true)
+  const j = sent.find((x) => x[0].startsWith('Hakem'))![0]; expect(sent.some((x) => x[0] === k)).toBe(false); await finish(j, 'Bakıldı\nEVET'); await until(() => sent.some((x) => x[0] === k))
 }, 20000)
 test('kullanım özeti: seri ve toplam', () => { const t = new Date(2026, 5, 10, 12).getTime(), r = (d: number) => ({ t: t - d * 864e5, p: 'codex' as const, k: 10, ms: 1000, f: 1, a: 2, d: 1 }), u = us.sum([r(3), r(1), r(0), r(0)], t); expect(u.streak).toBe(2); expect(u.by[0].turns).toBe(4); expect(u.days.at(-1)!.turns).toBe(2) })
 test('kart verisi kartla taşınır', async () => { const p = v.create('', 'Kart', '.html', '<b>'); v.cardSet(p, { a: 1 }); const q = await v.rename(p, 'Yeni kart'); expect(v.cardGet(q)).toEqual({ a: 1 }); expect(v.cardGet(p)).toBeNull() })
@@ -369,9 +369,9 @@ test('akış: aynı nota birlikte gelen cevapların ikisi de kalır; sınır ve 
 })
 test('hakem yetkisi yükseltildiyse kullanılmaz, yerine salt okunur yenisi açılır', async () => {
   const a = chat('Hk1'), b = chat('Hk2'), j = chat('Güçlü hakem'); await c.set(j, { permission: 'full' }); const k = mini('HkAkis', [a, b], { judge: 'iyi mi?' }, { judge: j }); sent.length = 0
-  await fl.start(k, 'g', 'iş', false); await beat(); await finish(a, 'cevap'); await beat(100)
+  await fl.start(k, 'g', 'iş', false); await until(() => sent.some((x) => x[0] === a)); await finish(a, 'cevap'); await until(() => sent.some((x) => x[0] !== a))
   expect(sent.some((x) => x[0] === j)).toBe(false); const y = v.canvasAt(k).nodes[0].atolye!.flow!.judge!; expect(y).not.toBe(j); expect(sent.some((x) => x[0] === y)).toBe(true); expect((await c.open(y)).doc.permission).toBe('read')
-  await finish(y, 'EVET'); await beat(80); expect(sent.some((x) => x[0] === b)).toBe(true); await finish(b, 'ok')
+  await finish(y, 'EVET'); await until(() => sent.some((x) => x[0] === b)); await finish(b, 'ok')
 })
 test('not_duzelt yalnız istenen parçayı değiştirir, belirsizse dokunmaz', async () => {
   expect(ctl.patch('bir iki üç', { eski: 'iki', yeni: '$&2' })).toBe('bir $&2 üç'); expect(ctl.patch('a\r\nb\r\nc', { eski: 'a\nb', yeni: 'x\ny' })).toBe('x\r\ny\r\nc')
@@ -399,7 +399,7 @@ test('akış: hata oku çöken sohbetin işini başka karta verir; durdurulan so
   await fl.start(k, 'g', 'raporu yaz', false); await beat(); expect(sent.map((x) => x[0])).toEqual([a]); ends.get(a)!({ t: 'done', error: 'bağlantı koptu' }); await beat(80)
   const t = sent.find((x) => x[0] === b)![1]; expect(t).toContain('bağlantı koptu'); expect(t).toContain('raporu yaz'); expect(sent.some((x) => x[0] === z)).toBe(false); expect(fl.states(k)[0].pending).toEqual([]); await finish(b, 'onardım')
   sent.length = 0; await fl.start(k, 'g', 'yine', false); await beat(); await c.stop(a); ends.get(a)!({ t: 'done' }); await beat(80); expect(sent.some((x) => x[0] === b)).toBe(false); expect(fl.states(k)[0].pending[0].kind).toBe('empty')
-  sent.length = 0; await fl.start(k, 'g', 'olağan', false); await finish(a, 'tamam'); await beat(80); expect(sent.some((x) => x[0] === z)).toBe(true); expect(sent.some((x) => x[0] === b)).toBe(false); await finish(z, 'son')
+  sent.length = 0; await fl.start(k, 'g', 'olağan', false); await finish(a, 'tamam'); await until(() => sent.some((x) => x[0] === z)); expect(sent.some((x) => x[0] === b)).toBe(false); await finish(z, 'son')
 })
 test('sohbet oka koşul koyar, takılan işi sürdürür; kullanıcının onayını kendisi geçemez', async () => {
   const me = chat('Kurucu'), a = chat('Kr1'), b = chat('Kr2'), wide = chat('KrGenis', { permission: 'full' }), w = (perm: any) => ({ path: me, perm, key: 'krk' }), o = srv.forCodex({ path: me }) as any, t0 = o.mcp_servers.tlkstudio, u = new URL(t0.url)
@@ -411,7 +411,7 @@ test('sohbet oka koşul koyar, takılan işi sürdürür; kullanıcının onayı
   expect(await ctl.gateOf('bagla', { tuval: cv, kimden: a, kime: b, kosul: 'PASS' }, w('edits'))).toContain('değişecek'); await yes(use('bagla', { tuval: cv, kimden: a, kime: b, kosul: 'PASS', deneme: 99 })); expect(v.canvasAt(cv).edges[0].atolye).toEqual({ when: 'PASS', tries: 10 })
   await yes(use('bagla', { tuval: cv, kimden: b, kime: a, hata: true })); expect(v.canvasAt(cv).edges[1].atolye).toEqual({ fail: true }); await expect(ctl.gateOf('bagla', { tuval: cv, kimden: a, kime: b, kosul: 'X', hata: true }, w('full'))).rejects.toThrow('iki ayrı ok')
   sent.length = 0; await fl.start(cv, 'g', 'başla', false); await finish(a, 'bilmem'); const s = (await use('akis_durum', { tuval: cv }))[0].bekleyen[0]; expect(s.yollar).toEqual(['PASS']); await expect(ctl.gateOf('akis_karar', { tuval: cv, ad: 'K', is: s.is, karar: 'surdur', yol: 'YOK' }, w('full'))).rejects.toThrow('PASS')
-  expect(await ctl.gateOf('akis_karar', { tuval: cv, ad: 'K', is: s.is, karar: 'surdur', yol: 'PASS' }, w('full'))).toBe(false); await yes(use('akis_karar', { tuval: cv, ad: 'K', is: s.is, karar: 'surdur', yol: 'PASS' })); await beat(80); expect(sent.some((x) => x[0] === b)).toBe(true); await finish(b, 'tamam')
+  expect(await ctl.gateOf('akis_karar', { tuval: cv, ad: 'K', is: s.is, karar: 'surdur', yol: 'PASS' }, w('full'))).toBe(false); await yes(use('akis_karar', { tuval: cv, ad: 'K', is: s.is, karar: 'surdur', yol: 'PASS' })); await until(() => sent.some((x) => x[0] === b)); await finish(b, 'tamam')
   await expect(use('akis_karar', { tuval: cv, ad: 'K', is: s.is, karar: 'birak' })).rejects.toThrow('beklemiyor')
   // "Önce bana sor" oku: tam yetkili sohbet de geçiremez, oku sessizce değiştiremez.
   v.writeNow(cv, JSON.stringify({ nodes: [...v.canvasAt(cv).nodes, N('w', wide, 60)], edges: [{ id: '1', fromNode: 'a', toNode: 'b', atolye: { ask: true } }, { id: '3', fromNode: 'a', toNode: 'w', atolye: { when: 'PASS' } }] })); await fl.start(cv, 'g', 'yine', false); await finish(a, 'cevap'); const l = fl.states(cv)[0].pending, q = l.find((x) => x.kind === 'ask')!, r = l.find((x) => x.kind === 'route')!
