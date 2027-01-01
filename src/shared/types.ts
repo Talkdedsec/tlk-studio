@@ -334,7 +334,7 @@ export type AppEvent =
   | { type: 'file'; path: string }
   | { type: 'moved'; from: string; to: string }
   | { type: 'term'; id: string; data: string }
-  | { type: 'termExit'; id: string }
+  | { type: 'termExit'; id: string; /** Dosyası silindi; ekranı da atılır. */ gone?: boolean }
   | { type: 'flow'; state: FlowState }
   | { type: 'ekran'; is: string; path?: string; what?: string }
   /** Yalnız ana pencereye gider. */

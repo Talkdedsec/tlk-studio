@@ -1,4 +1,4 @@
-// Taşınabilir sürümü dener: verisi programın yanında mı duruyor, klasör taşınınca kasa bulunuyor mu, kendini kurulum dosyasıyla güncellemeye kalkışmıyor mu? Kullanım: node araclar/dene/tasinabilir.cjs ZIP
+// Taşınabilir sürümü dener: verisi programın yanında mı duruyor, klasör taşınınca kasa bulunuyor mu, kendini kurulum dosyasıyla güncellemeye kalkışmıyor mu? Kullanım: node tools/check/portable.cjs ZIP
 const { spawn, execFileSync } = require('child_process'), { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } = require('fs'), { tmpdir } = require('os'), { join, resolve } = require('path')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), base = mkdtempSync(join(tmpdir(), 'tlk-tas-')), usual = join(process.env.APPDATA, 'TLK Studio'), had = existsSync(usual)
 const must = (what, ok, more) => { if (!ok) throw new Error(`${what} ${JSON.stringify(more ?? '')}`); console.log('tamam: ' + what) }

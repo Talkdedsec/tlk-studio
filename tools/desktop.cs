@@ -34,6 +34,7 @@ static class Masa {
   [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("oleacc")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid g, [MarshalAs(UnmanagedType.IDispatch)] out object o);
   [DllImport("user32")] static extern IntPtr GetParent(IntPtr h);
   [DllImport("user32")] static extern int GetDlgCtrlID(IntPtr h);
   [DllImport("user32")] static extern bool ShowWindowAsync(IntPtr h, int c);
@@ -229,9 +230,18 @@ static class Masa {
     var b = new IntPtr(e.Current.NativeWindowHandle); if (b == IntPtr.Zero || e.Current.ControlType != ControlType.Button || !Class(b).ToLowerInvariant().Contains("button")) return false;
     var k = GetWindowLong(b, -16) & 0xF; var up = GetParent(b); if ((k != 0 && k != 1 && k != 0xB) || up == IntPtr.Zero) return false; return PostMessage(up, 0x111, new IntPtr(GetDlgCtrlID(b) & 0xFFFF), b);
   }
+  /** İşaret kutuları da aynı yolla; kendi kendine işaretlenen türde işaret önce konur, kendini çizen türde kutunun kendi işi çağrılır. */
+  static bool Tick(AutomationElement e, TogglePattern x) {
+    var b = new IntPtr(e.Current.NativeWindowHandle); if (b == IntPtr.Zero || e.Current.ControlType != ControlType.CheckBox || !Class(b).ToLowerInvariant().Contains("button")) return false;
+    var k = GetWindowLong(b, -16) & 0xF; var up = GetParent(b); if ((k != 2 && k != 3 && k != 5 && k != 0xB) || up == IntPtr.Zero) return false; var was = x.Current.ToggleState; IntPtr r;
+    if (k == 3) Msg(b, 0xF1, new IntPtr(was == ToggleState.On ? 0 : 1), IntPtr.Zero, 2, 3000, out r);
+    if (k == 0xB) { var g = new Guid("00020400-0000-0000-C000-000000000046"); object o; if (AccessibleObjectFromWindow(b, 0xFFFFFFFC, ref g, out o) != 0 || o == null || !Quick(() => ((dynamic)o).accDoDefaultAction(0))) return false; }
+    else if (!PostMessage(up, 0x111, new IntPtr(GetDlgCtrlID(b) & 0xFFFF), b)) return false;
+    for (var i = 0; i < 20; i++) { Thread.Sleep(30); if (x.Current.ToggleState != was) return true; } return false;
+  }
   static bool Soft(AutomationElement e) {
     object p;
-    if (e.TryGetCurrentPattern(TogglePattern.Pattern, out p)) { var x = (TogglePattern)p; return Quick(x.Toggle); }
+    if (e.TryGetCurrentPattern(TogglePattern.Pattern, out p)) { var x = (TogglePattern)p; if (Tick(e, x)) return true; return Quick(x.Toggle); }
     if (Push(e)) return true;
     if (e.Current.ControlType != ControlType.Edit && e.Current.ControlType != ControlType.Document && e.TryGetCurrentPattern(InvokePattern.Pattern, out p)) { var x = (InvokePattern)p; return Quick(x.Invoke); }
     if (e.TryGetCurrentPattern(SelectionItemPattern.Pattern, out p)) { var x = (SelectionItemPattern)p; return Quick(x.Select); }
@@ -244,12 +254,12 @@ static class Masa {
   }
   static D Type(IntPtr h, D q) {
     var t = S(q, "metin").Replace("\r\n", "\n"); var e = El(h, q); object p; if (e.Current.IsPassword) throw Err("Şifre alanını kullanıcı doldurur"); Still(h, q);
-    if (e.TryGetCurrentPattern(ValuePattern.Pattern, out p) && !((ValuePattern)p).Current.IsReadOnly) { var v = (ValuePattern)p; var full = (T(q, "ekle") ? v.Current.Value : "") + t; if (Quick(() => v.SetValue(full.Replace("\n", "\r\n")))) { Thread.Sleep(120); if (Flat(v.Current.Value) == Flat(full)) return new D(); } }
-    // Çok satırlı Windows kutuları: metin kutunun kendi "yerine koy" iletisiyle girer; geri al çalışır, program değişikliği duyar.
+    // Windows'un kendi yazı kutuları önce: değer vermek pencereyi öne getirebiliyor. Metin kutunun kendi "yerine koy" iletisiyle girer; geri al çalışır, program değişikliği duyar.
     Alive(); var h2 = new IntPtr(e.Current.NativeWindowHandle); if (h2 != IntPtr.Zero && Class(h2).ToLowerInvariant().Contains("edit") && (GetWindowLong(h2, -16) & 0x800) == 0) {
       IntPtr r; var was = Text(h2); Msg(h2, 0xB1, new IntPtr(T(q, "ekle") ? int.MaxValue : 0), new IntPtr(T(q, "ekle") ? int.MaxValue : -1), 2, 3000, out r); Msg(h2, 0xC2, new IntPtr(1), t.Replace("\n", "\r\n"), 2, 5000, out r);
       Thread.Sleep(120); if (Flat(Text(h2)) == Flat((T(q, "ekle") ? was : "") + t)) return new D();
     }
+    if (e.TryGetCurrentPattern(ValuePattern.Pattern, out p) && !((ValuePattern)p).Current.IsReadOnly) { var v = (ValuePattern)p; var full = (T(q, "ekle") ? v.Current.Value : "") + t; if (Quick(() => v.SetValue(full.Replace("\n", "\r\n")))) { Thread.Sleep(120); if (Flat(v.Current.Value) == Flat(full)) return new D(); } }
     throw Err("Bu alana klavye kullanmadan yazılamıyor; bu adımı kullanıcı yapsın");
   }
   static string Text(IntPtr h) { IntPtr n; Msg(h, 0xE, IntPtr.Zero, IntPtr.Zero, 2, 3000, out n); var s = new StringBuilder(n.ToInt32() + 2); Msg(h, 0xD, new IntPtr(s.Capacity), s, 2, 5000, out n); return s.ToString(); }

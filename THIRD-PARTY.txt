@@ -1,6 +1,6 @@
 TLK Studio includes the open source packages below.
-The Electron and Chromium licenses are in the "lisanslar" folder of the installed program.
-Speech to text downloads whisper.cpp (MIT) and the Whisper model by OpenAI (MIT) on first use; they are not part of the installer.
+These texts and the Electron and Chromium licenses are in the "licenses" folder of the installed program (on a Mac, in Contents/Resources).
+Speech to text downloads whisper.cpp (MIT) and the Whisper model by OpenAI (MIT) on first use; they are not part of the installer. On a PC with an NVIDIA card the download also contains NVIDIA CUDA runtime libraries, under the NVIDIA CUDA Toolkit EULA.
 
 ==============================================================================
 node-pty 1.1.0

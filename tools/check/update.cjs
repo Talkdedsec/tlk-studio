@@ -1,4 +1,4 @@
-// Kurulu programı kendi güncelleme düğmesinin yoluyla günceller: yerel bir sürüm sayfası, elde olan paket, bozuk paket ve kurulumdan sonra yeniden açılma. Kullanım: node araclar/dene/guncelle.cjs PROGRAM PAKET
+// Kurulu programı kendi güncelleme düğmesinin yoluyla günceller: yerel bir sürüm sayfası, elde olan paket, bozuk paket ve kurulumdan sonra yeniden açılma. Kullanım: node tools/check/update.cjs PROGRAM PAKET
 // Yalnız GitHub'ın deneme makinelerinde çalışır; kurulu programı gerçekten değiştirir.
 if (!process.env.GITHUB_ENV) { console.log('Bu deneme kurulu programı değiştirir; yalnız GitHub makinesinde çalışır.'); process.exit(1) }
 const { spawn, execFileSync } = require('child_process'), { copyFileSync, createReadStream, existsSync, mkdtempSync, mkdirSync, readFileSync, statSync } = require('fs'), { createHash } = require('crypto'), { tmpdir } = require('os'), { join, dirname, resolve } = require('path'), http = require('http')

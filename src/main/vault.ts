@@ -1,4 +1,4 @@
-import { EN } from '@shared/dil'
+import { EN } from '@shared/lang'
 import { shell } from 'electron'
 import { createHash } from 'crypto'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'path'
@@ -139,7 +139,7 @@ const relink = async (from: string, to: string | null) => {
   for (const c of await allCanvases()) {
     try {
       const raw = await read(c), d = JSON.parse(raw)
-      if (Array.isArray(d.nodes)) for (const n of d.nodes) { if (n.file && fix(n.file)) n.file = fix(n.file); const k = n.atolye?.disk; if (k?.of && fix(k.of)) k.of = fix(k.of) }
+      if (Array.isArray(d.nodes)) for (const n of d.nodes) { if (n.file && fix(n.file)) n.file = fix(n.file); const k = n.atolye?.disk; if (k?.of && fix(k.of)) k.of = fix(k.of); const a = n.atolye; if (to !== null && a?.folder) a.folder = fix(a.folder); if (to !== null && Array.isArray(a?.seen)) a.seen = a.seen.map((x: string) => fix(x)) }
       for (const x of [d.tasks, d.runs]) if (Array.isArray(x)) for (const t of x) if (t?.chat && fix(t.chat)) t.chat = fix(t.chat)
       if (d.pick && fix(d.pick)) d.pick = fix(d.pick)
       if (d.main) d.main = fix(d.main) ?? undefined

@@ -6,7 +6,7 @@ Please do not open a public issue for a vulnerability. Use **Security → Report
 
 ## What to know
 
-- TLK Studio installs without admin rights. It writes to its own data folder (`%APPDATA%\TLK Studio`, `~/Library/Application Support/TLK Studio` or `~/.config/TLK Studio`) and to the workspace folder you choose.
+- TLK Studio installs without admin rights. It writes to its own data folder (`%APPDATA%\TLK Studio`, `~/Library/Application Support/TLK Studio` or `~/.config/TLK Studio`) to the workspace folder you choose, and, through your chats, to the project folders you link. *Work in a separate copy* adds a `tlk/` branch to that project's Git repository.
 - It starts the agent programs installed on your computer and does not read their sign-in files. Keys you type for your own endpoints or connections are encrypted with the system's own key store (DPAPI, Keychain or the Linux keyring); without one they are not saved.
 - *Unrestricted* lets an agent run commands without asking. The app shows this in the chat. Permissions are recorded outside the workspace: if someone sends you a chat file marked as Unrestricted, it opens as *Ask first*.
 - Agents reach the app's own tools through a local address on this computer, with a random key for each chat. Terminal commands, linking folders and touching what a chat did not make itself ask you first, unless you chose Unrestricted.
@@ -14,7 +14,7 @@ Please do not open a public issue for a vulnerability. Use **Security → Report
 - In the built-in browser an agent does not fill in password, card or ID fields, and buttons such as buy, send and delete ask first unless the chat is Unrestricted. This recognises common cases, not all of them.
 - *Other programs* (Windows only) is off by default. When on, an agent can read open windows and use their own buttons and text fields without moving your mouse or keyboard. Each program asks first; password and card fields are refused, terminals and browsers can only be looked at, and known password managers are blocked by name, so one that is not on the list is not. What the agent reads in a window goes to the company behind it.
 - The phone page is off by default. When on, it is served over plain HTTP on your local network. Pairing uses a one-time code, a phone cannot choose Unrestricted, and you can remove a phone at any time. Do not open its port to the internet.
-- HTML cards and plugins run in a closed frame without access to Node or your files.
+- HTML cards and mods run in a closed frame without access to Node or your files. There are two exceptions: a card's refresh script and the commands a mod asks for run as normal programs with your user rights. Each one is shown to you first and runs only if you approve it, so approve only what you understand.
 - Voice files are downloaded from Hugging Face and GitHub when you ask for them, and their checksums are compared with the ones built into the app.
 
 ---
@@ -23,7 +23,7 @@ Please do not open a public issue for a vulnerability. Use **Security → Report
 
 Açığı herkese açık bir issue olarak yazma; bu deponun **Security → Report a vulnerability** bölümünü kullan.
 
-- TLK Studio yönetici izni olmadan kurulur. Yalnız kendi veri klasörüne (`%APPDATA%\TLK Studio`, `~/Library/Application Support/TLK Studio` ya da `~/.config/TLK Studio`) ve seçtiğin çalışma klasörüne yazar.
+- TLK Studio yönetici izni olmadan kurulur. Kendi veri klasörüne (`%APPDATA%\TLK Studio`, `~/Library/Application Support/TLK Studio` ya da `~/.config/TLK Studio`), seçtiğin çalışma klasörüne ve sohbetler aracılığıyla bağladığın proje klasörlerine yazar. *Ayrı kopyada çalış*, o projenin Git deposuna bir `tlk/` dalı ekler.
 - Bilgisayarında kurulu yapay zekâ programlarını başlatır, giriş dosyalarını okumaz. Kendi adreslerin ve bağlantıların için yazdığın anahtarlar sistemin kendi anahtar deposuyla (DPAPI, Anahtar Zinciri ya da Linux anahtarlığı) şifrelenir; depo yoksa kaydedilmez.
 - *Sınırsız*, yapay zekânın komutları sormadan çalıştırmasına izin verir; sohbette görünür. Yetkiler çalışma klasörünün dışında kayıtlıdır: biri sana Sınırsız ayarlı bir sohbet dosyası yollarsa *Önce sor* olarak açılır.
 - Yapay zekâlar programın araçlarına bu bilgisayardaki yerel bir adresten, her sohbete ayrı rastgele anahtarla ulaşır. Terminal komutu, klasör bağlama ve sohbetin kendi yapmadığı şeye dokunma, Sınırsız seçmediysen önce sorulur.
@@ -31,5 +31,5 @@ Açığı herkese açık bir issue olarak yazma; bu deponun **Security → Repor
 - İçteki tarayıcıda yapay zekâ şifre, kart ve kimlik alanlarını doldurmaz; satın al, gönder, sil gibi düğmeler, sohbetin yetkisi Sınırsız değilse sorulur. Bu, sık görülen durumları tanır, hepsini değil.
 - *Başka programlar* (yalnız Windows) baştan kapalıdır. Açılınca yapay zekâ açık pencereleri okuyabilir, düğme ve yazı alanlarını fareni ve klavyeni oynatmadan kullanabilir. Her program için önce sorulur; şifre ve kart alanları reddedilir, terminal ve tarayıcılara yalnız bakılır, bilinen şifre kasaları adıyla engellenir; listede olmayan engellenmez. Pencerede okunanlar o yapay zekânın şirketine gider.
 - Telefon sayfası baştan kapalıdır. Açılınca yerel ağda şifresiz HTTP ile çalışır. Eşleşme tek kullanımlık kodladır, telefondan Sınırsız seçilemez, telefonu istediğin an kaldırabilirsin. Kapısını internete açma.
-- HTML kartları ve eklentiler, Node'a ve dosyalarına erişimi olmayan kapalı bir çerçevede çalışır.
+- HTML kartları ve modlar, Node'a ve dosyalarına erişimi olmayan kapalı bir çerçevede çalışır. İki istisna var: kartın yenileme betiği ve modun istediği komutlar, senin kullanıcı yetkinle normal program gibi çalışır. Her biri önce sana gösterilir ve yalnız onaylarsan çalışır; anlamadığını onaylama.
 - Ses dosyaları sen isteyince Hugging Face ve GitHub'dan iner, sağlamaları programdaki değerlerle karşılaştırılır.

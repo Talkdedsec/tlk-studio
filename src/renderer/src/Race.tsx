@@ -1,4 +1,4 @@
-import { LOC } from '@shared/dil'
+import { LOC } from '@shared/lang'
 import { useEffect, useState } from 'react'
 import type { Provider, RaceDoc } from '@shared/types'
 import { raceOf } from '@shared/board'

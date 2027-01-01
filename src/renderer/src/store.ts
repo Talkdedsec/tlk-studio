@@ -1,4 +1,4 @@
-import { LOC } from '@shared/dil'
+import { LOC } from '@shared/lang'
 import { create } from 'zustand'
 import type { Api, CanvasDoc, CanvasNode, ChatState, FlowState, FocusDoc, ModelInfo, Provider, ProviderInfo, QuickJob, Settings, VaultEntry } from '@shared/types'
 import { baseOf, dirOf, extOf, id, isPicture, mergeCanvas, parseCanvas } from '@shared/canvas'
@@ -277,7 +277,7 @@ export const boot = async () => {
       // Hepsi tek adımda değişir: sohbetin ekranı arada eski yolla kalıp yeniden kurulmaz.
       const s = get().settings, next = { tabs: s.tabs.map(fix), active: s.active && fix(s.active), split: s.split && fix(s.split), views: keys(s.views), ...(s.order ? { order: Object.fromEntries(Object.entries(s.order).map(([d, l]) => [fix(d), d === dirOf(e.from) && d === dirOf(e.to) ? l.map((x) => (x === e.from.split('/').pop() ? e.to.split('/').pop()! : x)) : l])) } : {}) }
       for (const k of Object.keys(get().chats)) if (fix(k) !== k) { keyOfPath.set(fix(k), sameKey(k)); keyOfPath.set(k, `${k}#${++keyN}`) }
-      const canv = Object.fromEntries(Object.entries(keys(get().canv)).map(([k, c]) => [k, c.doc.nodes.some((n) => n.file && fix(n.file) !== n.file) ? { ...c, doc: { ...c.doc, nodes: c.doc.nodes.map((n) => (n.file ? { ...n, file: fix(n.file) } : n)) } } : c]))
+      const canv = Object.fromEntries(Object.entries(keys(get().canv)).map(([k, c]) => [k, c.doc.nodes.some((n) => (n.file && fix(n.file) !== n.file) || (n.atolye?.folder && fix(n.atolye.folder) !== n.atolye.folder) || n.atolye?.seen?.some((x) => fix(x) !== x)) ? { ...c, doc: { ...c.doc, nodes: c.doc.nodes.map((n) => ({ ...n, ...(n.file ? { file: fix(n.file) } : {}), ...(n.atolye?.folder || n.atolye?.seen ? { atolye: { ...n.atolye, ...(n.atolye.folder ? { folder: fix(n.atolye.folder) } : {}), ...(n.atolye.seen ? { seen: n.atolye.seen.map(fix) } : {}) } } : {}) })) } } : c]))
       set((s) => ({ settings: { ...s.settings, ...next }, chats: Object.fromEntries(Object.entries(s.chats).map(([k, v]) => [fix(k), { ...v, path: fix(k) }])), canv, helper: fix(s.helper), focus: keys(s.focus), stat: keys(s.stat), paths: new Set([...s.paths].map(fix)) })); for (const [k, v] of [...held]) if (fix(k) !== k) { held.delete(k); held.set(fix(k), v) }
       for (const k of late) void persist(fix(k))
       void patchSettings(next)

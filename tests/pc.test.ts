@@ -49,7 +49,7 @@ afterAll(() => { kid?.kill(); pc.quit() })
 /** Aracı uygulamadaki gibi önce izin kapısından geçirir. */
 const go = async (n: 'bak' | 'resim' | 'tikla' | 'yaz' | 'pencere', a: any, path = w.path): Promise<any> => { const me = { ...w, path }, g = await pc.gate('pc_' + n, a, me); if (g) g.ok(); return pc.tools[n](a, me) }
 test.skipIf(!WIN)('gerçek pencerede fare ve klavye oynamadan okur, yazar, basar', async () => {
-  if (!existsSync('resources/masa.exe')) execFileSync(process.execPath, ['araclar/masa.cjs'])
+  if (!existsSync('resources/desktop.exe')) execFileSync(process.execPath, ['tools/desktop.cjs'])
   const src = join(base, 'p.cs'), exe = join(base, 'deneme.exe'); writeFileSync(src, '\ufeff' + CS); execFileSync(join(process.env.WINDIR!, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'), ['/nologo', '/target:winexe', `/out:${exe}`, src]); kid = spawn(exe)
   let id = ''; for (let i = 0; i < 40 && !id; i++) { await new Promise((r) => setTimeout(r, 200)); id = /pencere (\d+) · [^·]* · Deneme penceresi/.exec(await pc.tools.pencereler())?.[1] ?? '' } expect(id).toBeTruthy()
   const front = async () => (await pc.drive('pencereler')).liste.find((y: any) => y.onde)?.exe, log: string[] = [String(await front())]

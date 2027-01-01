@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import type { Settings } from '@shared/types'
 import { BESIDE, pack, unpack } from './portable'
 const file = () => join(app.getPath('userData'), 'settings.json')
-// Eski adla açılmış belge klasörü varsa o kullanılır.
-const home = () => { if (BESIDE) return join(BESIDE, 'Vault'); const d = app.getPath('documents'), old = join(d, 'Atölye'); return existsSync(old) ? old : join(d, 'TLK Studio') }
+// Önceki adla açılmış çalışma klasörü varsa o kullanılır; aynı adlı başka bir klasöre dokunulmaz.
+const home = () => { if (BESIDE) return join(BESIDE, 'Vault'); const d = app.getPath('documents'), old = join(d, 'Atölye'); return existsSync(join(old, '.atolye')) ? old : join(d, 'TLK Studio') }
 let cur: Settings | null = null
 export const getSettings = (): Settings => {
   if (cur) return cur

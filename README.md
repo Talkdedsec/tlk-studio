@@ -13,6 +13,9 @@ A free workspace for people who work with more than one AI agent at a time. For 
 
 </div>
 
+> [!NOTE]
+> The first release and the website are not published yet, so the Download, Website and Guide links do not open for now. Until then, [build it yourself](#build-it-yourself).
+
 ## Why TLK Studio
 
 - **See every agent at once.** Each chat is a card. Put them next to your notes, web pages, terminals and sketches, and zoom out to see the whole project.
@@ -111,7 +114,7 @@ GitHub Copilot CLI and OpenCode appear in the list too if you have them, and you
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Show files |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open the small Assistant window from any program |
 
-You can change every shortcut in Settings.
+You can change these and the other main shortcuts in Settings.
 
 ## What to know first
 
@@ -120,7 +123,7 @@ You can change every shortcut in Settings.
 - **Mods run on your computer.** Each one shows what it wants before it is installed, reaches only the sites it named and asks before every new command. Install only files from people you trust. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> turns them all off.
 - **Using other programs has limits.** It works only on Windows and only with programs that allow it; some do not report their buttons at all. Known password managers are never opened or read. Terminals and browser windows can only be looked at, and programs running as administrator cannot be used. You type passwords and card details yourself. What an agent reads in a window goes to that agent's maker, like your messages.
 - **The phone page is not encrypted.** It is off until you turn it on, and it is meant for your home network only. Unrestricted cannot be chosen from a phone.
-- **Voice needs a one-time download.** Up to about 1.3 GB, only when you turn it on. A short sentence takes about half a second on an NVIDIA card and longer without one.
+- **Voice needs a one-time download.** Up to about 1.3 GB, only when you turn it on. On Mac and Linux, run `brew install whisper-cpp` once first. A short sentence takes about half a second on an NVIDIA card and longer without one.
 - **Remote folders do a little less.** Chats in a folder on another machine (over SSH) have no undo and no separate copy. They can use the app's own tools if the server allows port forwarding, and each change asks you first.
 - **GitHub features use `gh`.** Install [GitHub CLI](https://cli.github.com) and sign in once. A send is stopped if a file looks like it holds a key, but look at the list yourself too.
 - **It is version 0.1.** Windows 11 is the best tested. The Mac and Linux builds are installed and tried automatically on Apple silicon and Intel Macs and on Ubuntu, including chats, flows and a real SSH server, but nobody has used them day to day yet. The phone page and live microphone have had little testing.
@@ -129,7 +132,7 @@ There is no telemetry. Apart from the agents and the pages you open, the app con
 
 ## Build it yourself
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 22.12 or newer. On Linux you also need Python 3, make and a C++ compiler (`sudo apt install python3 make g++`).
 
 ```powershell
 git clone https://github.com/Talkdedsec/tlk-studio.git

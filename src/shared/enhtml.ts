@@ -1,4 +1,4 @@
-import { EN } from './dil'
+import { EN } from './lang'
 /** Hazır sayfaların (telefon, kartlar, hazır eklentiler) ekranda görünen yazıları. Uzun olan önce gelir. */
 const PAIRS: [string, string][] = ([
   ['lang="tr"', 'lang="en"'], ["toLocaleString('tr-TR')", "toLocaleString('en-US')"], ["toLocaleString('tr')", "toLocaleString('en-US')"],

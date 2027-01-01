@@ -22,6 +22,7 @@ import * as accounts from './accounts'
 import * as bring from './bring'
 import * as servers from './servers'
 import { KIT } from '@shared/kit'
+import { wallFile } from '@shared/wallnames'
 import { BUILT, swap } from '@shared/enhtml'
 import * as fresh from './fresh'
 import * as granted from './granted'
@@ -89,7 +90,7 @@ const createWindow = (path?: string) => {
   const w = new BrowserWindow({
     width: path ? 1000 : 1440, height: path ? 760 : 900, ...(last ? { x: last.x, y: last.y, width: last.width, height: last.height } : {}), minWidth: 820, minHeight: 520, show: false, backgroundColor: '#161616', icon: join(here, '../../resources/icon.png'),
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#9a9a9a', height: 38 }, trafficLightPosition: { x: 13, y: 12 },
-    webPreferences: { preload: join(here, '../preload/index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true, spellcheck: false, additionalArguments: [`--tlk-dil=${LANG}`] }
+    webPreferences: { preload: join(here, '../preload/index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, webviewTag: true, spellcheck: false, additionalArguments: [`--tlk-dil=${LANG}`] }
   })
   wins.add(w); if (!path) win = w
   // Deneme betikleri pencereyi ekran dışında, öne geçirmeden açar.
@@ -148,7 +149,7 @@ const quickOpen = () => {
   if (!win || win.isDestroyed()) return
   const at = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, put = (w: BrowserWindow) => { if (process.env.ATOLYE_GIZLI) { w.setPosition(-9000, 0); return w.showInactive() } const b = w.getBounds(); w.setPosition(Math.round(at.x + at.width - b.width - 20), Math.round(at.y + at.height - b.height - 20)); w.show(); w.focus() }
   if (quick && !quick.isDestroyed()) return quick.isVisible() && quick.isFocused() ? quick.hide() : put(quick)
-  const w = new BrowserWindow({ width: 440, height: 620, minWidth: 340, minHeight: 320, show: false, frame: false, alwaysOnTop: true, skipTaskbar: true, maximizable: false, fullscreenable: false, title: 'TLK Studio', backgroundColor: nativeTheme.shouldUseDarkColors ? '#161616' : '#f4f4f2', icon: join(here, '../../resources/icon.png'), webPreferences: { preload: join(here, '../preload/index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, additionalArguments: [`--tlk-dil=${LANG}`] } })
+  const w = new BrowserWindow({ width: 440, height: 620, minWidth: 340, minHeight: 320, show: false, frame: false, alwaysOnTop: true, skipTaskbar: true, maximizable: false, fullscreenable: false, title: 'TLK Studio', backgroundColor: nativeTheme.shouldUseDarkColors ? '#161616' : '#f4f4f2', icon: join(here, '../../resources/icon.png'), webPreferences: { preload: join(here, '../preload/index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, spellcheck: false, additionalArguments: [`--tlk-dil=${LANG}`] } })
   quick = w; wins.add(w); w.on('closed', () => { wins.delete(w); if (quick === w) quick = null })
   w.once('ready-to-show', () => put(w))
   // Ekranı çökerse boş pencere kalmaz; sonraki basışta yeniden kurulur.
@@ -187,7 +188,7 @@ const files = () => {
   protocol.handle('atolye', async (r) => {
     const u = new URL(r.url), p = decodeURIComponent(u.pathname.slice(1))
     try {
-      if (u.host === 'duvar' && p.startsWith('hazir-')) return new Response(new Uint8Array(readFileSync(join(app.getAppPath(), 'resources', 'duvar', basename(p)))), { headers: { 'Content-Type': p.endsWith('.webp') ? 'image/webp' : 'image/jpeg', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=86400' } })
+      const ready = u.host === 'duvar' && wallFile(p); if (ready) return new Response(new Uint8Array(readFileSync(join(app.getAppPath(), 'resources', 'walls', ready))), { headers: { 'Content-Type': p.endsWith('.webp') ? 'image/webp' : 'image/jpeg', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=86400' } })
       if (u.host === 'duvar') { const f = await net.fetch(pathToFileURL(join(app.getPath('userData'), 'wallpapers', basename(p))).toString()), h = new Headers(f.headers); h.set('Access-Control-Allow-Origin', '*'); return new Response(f.body, { status: f.status, headers: h }) }
       if (u.host === 'sohbet') { const [of, f] = u.pathname.slice(1).split('/').map(decodeURIComponent); return await net.fetch(pathToFileURL(await files_.picture(of, f)).toString()) }
       if (!isPicture(p)) return new Response('', { status: 403 })

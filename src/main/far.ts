@@ -4,6 +4,7 @@ import { posix } from 'path'
 import type { FileRow } from '@shared/types'
 import { fold } from '@shared/canvas'
 import { type Place, cdLine, explain, quote, sshArgs } from './place'
+import { tool } from './which'
 import { offOf } from './git'
 import { HEAVY, SECRET } from './vault'
 // Uzak sunucu: sunucu başına tek ssh bağlantısı açık kalır; dosya işleri oradaki kabuğa yazılır, program araçları aynı bağlantıdan geri yönlendirilir.
@@ -18,7 +19,7 @@ const keyOf = (p: Place) => `${p.host}:${p.port ?? ''}`
 const lines = new Map<string, Promise<Line>>(), held = new Map<string, Set<string>>(), idle = new Map<string, NodeJS.Timeout>()
 class Taken extends Error {}
 const dial = (p: Place, door: number, gone: () => void) => new Promise<Line>((ok, no) => {
-  const c: ChildProcessWithoutNullStreams = spawn('ssh', sshArgs(p, 'exec sh', false, door ? ['-o', 'ExitOnForwardFailure=yes', '-R', `127.0.0.1:${door}:127.0.0.1:${local}`] : []), { windowsHide: true })
+  const c: ChildProcessWithoutNullStreams = spawn(tool('ssh'), sshArgs(p, 'exec sh', false, door ? ['-o', 'ExitOnForwardFailure=yes', '-R', `127.0.0.1:${door}:127.0.0.1:${local}`] : []), { windowsHide: true })
   const mark = 'TLK' + randomBytes(9).toString('hex'), wait: { ok: (r: { code: number; out: Buffer }) => void; no: (e: Error) => void }[] = []
   let err = '', parts: Buffer[] = [], up = false, over = false
   const end = () => { if (over) return; over = true; doors.delete(door); clearTimeout(slow); c.stdin.destroy(); c.kill() }

@@ -1,12 +1,13 @@
 import { Missing } from './Install'
-import { LOC, dec, pct } from '@shared/dil'
+import { LOC, dec, pct } from '@shared/lang'
 import { Bot as Logo } from './Bot'
 import { Mark } from './Pixel'
 /** Gece yarısından sonra karakter uyur. */
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Code } from './Code'
-import { remarkMark } from './renk'
+import { remarkMark } from './highlight'
 import Markdown from 'react-markdown'
+import { Pop } from './Pop'
 import remarkGfm from 'remark-gfm'
 import { ArrowUp, Bot, Check, ChevronDown, ChevronRight, Clock, Copy, Eye, FileText, Gauge, GitBranch, Globe, Lock, LockOpen, Pencil, Plus, Redo2, Search, ShieldQuestion, Sparkles, Square, Terminal, Undo2, X } from './icons'
 import type { Ask, ChatState, FileRow, Limit, Message, Permission, Step } from '@shared/types'
@@ -88,8 +89,8 @@ const LimitCard = ({ m, path }: { m: Message; path: string }) => {
 const Quota = ({ c, close }: { c: ChatState; close: () => void }) => {
   const [l, set] = useState<Limit[] | null>(null), [all, setAll] = useState(c.doc.messages); useEffect(() => { void api.usage.limits().then(set, () => set([])); if (c.more) void api.chat.open(c.path, true).then((x) => setAll(x.doc.messages), () => {}) }, [])
   const mine = l?.filter((x) => (c.doc.provider === 'claude' ? x.name.startsWith('Claude') : c.doc.provider === 'codex' && !x.name.startsWith('Claude'))), tok = all.reduce((a, m) => a + (m.tokens ?? 0), 0), n = all.filter((m) => m.role === 'assistant').length
-  return <div className="pop later"><h6>{nameOf(c.doc.provider)}</h6>{!l ? <small>Okunuyor…</small> : mine?.length ? mine.map((x) => <div key={x.name + x.mins} className="meter"><span>{x.mins ? (x.mins >= 1440 ? `${Math.round(x.mins / 1440)} günlük` : `${Math.round(x.mins / 60)} saatlik`) : x.name}</span><i><em style={{ width: `${Math.min(100, x.used)}%` }} /></i><small>{pct(Math.round(x.used))}{x.resets ? ` · ${when(x.resets)}` : ''}</small></div>) : <small>{c.doc.provider === 'claude' ? 'Claude kalan hakkı ancak cevap verirken bildiriyor.' : 'Bu yapay zekâ kalan hakkını bildirmiyor.'}</small>}
-    <small>{`Bu sohbette ${n} cevap`}{tok ? `, ${tok.toLocaleString(LOC)} token` : ''}.</small><div className="row"><button onClick={() => { close(); prefsAt('usage') }}>Ayrıntılı kullanım</button><span className="grow" /><button onClick={close}>Kapat</button></div></div>
+  return <Pop end><h6>{nameOf(c.doc.provider)}</h6>{!l ? <small>Okunuyor…</small> : mine?.length ? mine.map((x) => <div key={x.name + x.mins} className="meter"><span>{x.mins ? (x.mins >= 1440 ? `${Math.round(x.mins / 1440)} günlük` : `${Math.round(x.mins / 60)} saatlik`) : x.name}</span><i><em style={{ width: `${Math.min(100, x.used)}%` }} /></i><small>{pct(Math.round(x.used))}{x.resets ? ` · ${when(x.resets)}` : ''}</small></div>) : <small>{c.doc.provider === 'claude' ? 'Claude kalan hakkı ancak cevap verirken bildiriyor.' : 'Bu yapay zekâ kalan hakkını bildirmiyor.'}</small>}
+    <small>{`Bu sohbette ${n} cevap`}{tok ? `, ${tok.toLocaleString(LOC)} token` : ''}.</small><div className="row"><button onClick={() => { close(); prefsAt('usage') }}>Ayrıntılı kullanım</button><span className="grow" /><button onClick={close}>Kapat</button></div></Pop>
 }
 /** Süre, token ve saat satırı; açılacak dosya listesi yoksa düğme gibi görünmez. */
 const Meta = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => (p.onClick ? <button className="plain" {...p} /> : <span className="plain">{p.children}</span>)
@@ -147,12 +148,12 @@ const AskCard = ({ a, path }: { a: Ask; path: string }) => {
 const ModelMenu = ({ c, on, setOn }: { c: ChatState; on: boolean; setOn: (v: boolean) => void }) => {
   const [all, setAll] = useState(false), models = useS((s) => s.models[c.doc.provider]), provs = useS((s) => s.providers)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (!on) return; setMq(''); loadModels(c.doc.provider); const h = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOn(false) }; addEventListener('pointerdown', h, true); return () => removeEventListener('pointerdown', h, true) }, [on, c.doc.provider])
+  useEffect(() => { if (!on) return; setMq(''); loadModels(c.doc.provider); const h = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.pop')) setOn(false) }; addEventListener('pointerdown', h, true); return () => removeEventListener('pointerdown', h, true) }, [on, c.doc.provider])
   const set = (p: Parameters<typeof api.chat.set>[1]) => void attempt(api.chat.set(c.path, p))
   const m = models?.find((x) => x.id === c.doc.model), eff = m?.efforts ?? (c.doc.model ? undefined : models?.[0]?.efforts), [mq, setMq] = useState(''), shown = mq ? models?.filter((x) => fold(x.name + x.id).includes(fold(mq))).slice(0, 40) : all ? models : models?.slice(0, 6)
   return <div className="mm" ref={ref}>
     <button className="chip" title={m?.name ?? c.doc.model ?? 'Varsayılan model'} aria-expanded={on} onClick={() => setOn(!on)}>{m?.name ?? c.doc.model ?? 'Varsayılan model'}<ChevronDown size={12} /></button>
-    {on && <div className="pop">
+    {on && <Pop>
       <h6>Yapay zekâ</h6><div className="seg wrap">{provs.filter((p) => p.found || p.id === c.doc.provider).map((p) => <button key={p.id} className={p.id === c.doc.provider ? 'on' : ''} onClick={() => p.id !== c.doc.provider && set({ provider: p.id })}><Logo id={p.id} size={15} />{p.name}</button>)}</div>
       <h6>Model</h6><button className={`opt ${c.doc.model ? '' : 'on'}`} onClick={() => set({ model: undefined })}>Varsayılan</button>
       {!models && <span className="dim">Modeller okunuyor…</span>}
@@ -163,7 +164,7 @@ const ModelMenu = ({ c, on, setOn }: { c: ChatState; on: boolean; setOn: (v: boo
       {!!eff?.length && <><h6>Düşünme</h6><div className="seg wrap"><button className={c.doc.effort ? '' : 'on'} onClick={() => set({ effort: undefined })}>Oto</button>{eff.map((e) => <button key={e} className={e === c.doc.effort ? 'on' : ''} onClick={() => set({ effort: e })}>{LEVEL[e] ?? e}</button>)}</div></>}
       <h6>Yetki</h6>{permsOf(c.doc.provider).map((p) => <button key={p} className={`opt two ${p === c.doc.permission ? 'on' : ''}`} onClick={() => set({ permission: p })}>{PERM[p][0]}<small>{p === 'ask' && (!['claude', 'codex', 'gemini'].includes(c.doc.provider) || (c.doc.provider === 'gemini' && c.cwd?.startsWith('ssh://'))) ? 'Ne zaman soracağına kendi programı karar verir; dosyaları sormadan değiştirebilir' : PERM[p][1]}</small></button>)}
       <button className="opt dim" onClick={() => { setOn(false); void patchSettings({ provider: c.doc.provider, permission: c.doc.permission, models: { ...get().settings.models, [c.doc.provider]: c.doc.model } }).then(() => toast('Yeni sohbetler bu ayarlarla açılacak')) }}>Yeni sohbetlerde de bunu kullan</button>
-    </div>}
+    </Pop>}
   </div>
 }
 

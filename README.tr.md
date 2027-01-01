@@ -13,6 +13,9 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 
 </div>
 
+> [!NOTE]
+> İlk sürüm ve site henüz yayında değil; İndir, Site ve Kılavuz bağlantıları şimdilik açılmaz. O zamana kadar [kaynaktan derleyebilirsin](#kaynaktan-derleme).
+
 ## Neden TLK Studio
 
 - **Hepsini bir arada gör.** Her sohbet bir karttır. Notlarının, web sayfalarının, terminallerinin ve çizimlerinin yanına koy; uzaklaşınca bütün projeyi gör.
@@ -111,7 +114,7 @@ GitHub Copilot CLI ve OpenCode kuruluysa listede çıkar. [Agent Client Protocol
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Dosyaları göster |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Boşluk</kbd> | Küçük Yardımcı penceresini her programdan aç |
 
-Bütün kısayolları Ayarlar’dan değiştirebilirsin.
+Bunları ve öteki ana kısayolları Ayarlar’dan değiştirebilirsin.
 
 ## Önce bilmen gerekenler
 
@@ -120,7 +123,7 @@ Bütün kısayolları Ayarlar’dan değiştirebilirsin.
 - **Modlar bilgisayarında çalışır.** Her mod kurulmadan önce ne istediğini gösterir, yalnız bildirdiği sitelere bağlanır, her yeni komutu sorar. Yalnız güvendiğin kişinin dosyasını kur. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> hepsini kapatır.
 - **Başka programları kullanmanın sınırları vardır.** Yalnız Windows’ta ve yalnız izin veren programlarda çalışır; bazıları düğmelerini hiç bildirmez. Bilinen şifre kasaları hiç açılmaz ve okunmaz. Terminal ve tarayıcı pencerelerine yalnız bakılabilir, yönetici olarak çalışan programlar kullanılamaz. Şifre ve kart bilgilerini sen yazarsın. Yapay zekânın pencerede okudukları, iletilerin gibi onun şirketine gider.
 - **Telefon sayfası şifreli değildir.** Sen açana kadar kapalıdır, yalnız ev ağın içindir. Telefondan Sınırsız seçilemez.
-- **Sesle yazma için bir kez dosya iner.** Yalnız sen açarsan, en çok 1,3 GB kadar. NVIDIA kartla kısa bir cümle yarım saniye kadar sürer, kart yoksa daha uzun.
+- **Sesle yazma için bir kez dosya iner.** Yalnız sen açarsan, en çok 1,3 GB kadar. Mac ve Linux’ta önce bir kez `brew install whisper-cpp` çalıştır. NVIDIA kartla kısa bir cümle yarım saniye kadar sürer, kart yoksa daha uzun.
 - **Uzak klasörlerde bazı özellikler yoktur.** Başka bir makinedeki (SSH) klasörde çalışan sohbetlerde geri alma ve ayrı kopya yoktur. Sunucu bağlantı noktası yönlendirmeye izin veriyorsa programın araçlarını kullanabilirler, her değişikliği önce sana sorarlar.
 - **GitHub işleri `gh` ister.** [GitHub CLI](https://cli.github.com) kurup bir kez giriş yap. Bir dosyada anahtar varmış gibi görünüyorsa gönderim durur, yine de listeye kendin de bak.
 - **Sürüm daha 0.1.** En çok denenen Windows 11’dir. Mac ve Linux sürümleri Apple ve Intel işlemcili Mac’lerde, ayrıca Ubuntu’da otomatik kurulup deneniyor (sohbet, akış ve gerçek bir SSH sunucusu dâhil) ama henüz günlük işte kullanan olmadı. Telefon sayfası ve gerçek mikrofonla konuşma az denendi.
@@ -129,7 +132,7 @@ Kullanım takibi yoktur. Yapay zekâlar ve açtığın sayfalar dışında progr
 
 ## Kaynaktan derleme
 
-[Node.js](https://nodejs.org) 22.12 ya da yenisi gerekir.
+[Node.js](https://nodejs.org) 22.12 ya da yenisi gerekir. Linux’ta ayrıca Python 3, make ve bir C++ derleyicisi gerekir (`sudo apt install python3 make g++`).
 
 ```powershell
 git clone https://github.com/Talkdedsec/tlk-studio.git

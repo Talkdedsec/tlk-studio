@@ -1,4 +1,4 @@
-import { LOC } from './dil'
+import { LOC } from './lang'
 import type { CanvasDoc } from './types'
 export const emptyCanvas = (): CanvasDoc => ({ nodes: [], edges: [] })
 export const parseCanvas = (s: string): CanvasDoc => {

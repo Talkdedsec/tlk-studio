@@ -1,5 +1,5 @@
 import { ctl } from './os'
-import { pct } from '@shared/dil'
+import { pct } from '@shared/lang'
 import { Suspense, lazy, memo, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ExternalLink, X as Cross, MousePointerClick, ChevronDown, RotateCw, Smartphone, Volume2, VolumeX } from './icons'
 import { Mark } from './Pixel'
@@ -24,7 +24,17 @@ const screens = new Map<string, { term: InstanceType<X['Terminal']>; fit: Instan
 export const termOn = (id: string) => !!screens.get(id)?.up
 /** Yan paneldeki terminalin kimliği klasörün yolunu içinde taşır; ana süreç de aynı kuralla çevirir. */
 movers.add((fix) => { for (const [k, s] of [...screens]) { const [, dir, no] = /^dock:(.*)(:\d+)$/.exec(k) ?? [], to = no ? `dock:${fix(dir)}${no}` : fix(k); s.of = fix(s.of); if (to !== k) { screens.get(to)?.term.dispose(); screens.delete(k); s.id = to; screens.set(to, s) } } })
-api.on((e) => { if (e.type === 'term') screens.get(e.id)?.term.write(e.data); if (e.type === 'termExit') { const s = screens.get(e.id); if (s) s.up = false; s?.term.write('\r\n\x1b[90mTerminal kapandı. Yeniden açmak için Enter’a bas.\x1b[0m\r\n') } })
+api.on((e) => { if (e.type === 'term') screens.get(e.id)?.term.write(e.data); if (e.type === 'termExit') { const s = screens.get(e.id); if (s) s.up = false; if (e.gone) { screens.delete(e.id); s?.el.remove(); return s?.term.dispose() } s?.term.write('\r\n\x1b[90mTerminal kapandı. Yeniden açmak için Enter’a bas.\x1b[0m\r\n') } })
+/** Tuval büyütülüp küçültülünce fare noktası terminalin kendi ölçüsüne çevrilir; yoksa yanlış harf seçilir. */
+let heldTerm: HTMLElement | null = null
+for (const t of ['mousedown', 'mousemove', 'mouseup'] as const) addEventListener(t, (e) => {
+  if (t === 'mousemove' && !e.buttons) heldTerm = null
+  const s = heldTerm ?? (e.target instanceof Element ? e.target.closest('.xt')?.querySelector<HTMLElement>('.xterm-screen') : null); if (!s) return
+  heldTerm = t === 'mousedown' ? s : t === 'mouseup' ? null : heldTerm
+  const r = s.getBoundingClientRect(), k = r.width / (parseFloat(s.style.width) || s.offsetWidth); if (!(k > 0) || Math.abs(k - 1) < 0.002) return
+  const x = r.left + (e.clientX - r.left) / k, y = r.top + (e.clientY - r.top) / k
+  Object.defineProperties(e, { clientX: { value: x }, clientY: { value: y } })
+}, true)
 /** Terminal çizicisi ilk terminal açılınca yüklenir. */
 const Shut = ({ what, name }: { what: string; name: string }) => <div className="empty">{what}: {name}</div>
 export const Term = (p: { id: string; of: string }) => (looking !== undefined ? <Shut what="Terminal" name={baseOf(p.id)} /> : <TermIn {...p} />)

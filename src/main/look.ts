@@ -1,6 +1,6 @@
 import { BrowserWindow, nativeImage, session } from 'electron'
 import { extOf, isPicture } from '@shared/canvas'
-import { EN } from '@shared/dil'
+import { EN } from '@shared/lang'
 import * as vault from './vault'
 import type { Img } from './browse'
 // Ajanın gözü: kart, tuval, çizim ya da not kullanıcının ekranına dokunmadan, görünmeyen bir pencerede çizilip resmi alınır.
@@ -24,7 +24,7 @@ const shoot = async (path: string, a: { kart?: string; bas?: string[]; tus?: str
   if (isPicture(path) && !/\.svg$/i.test(path)) { const im = nativeImage.createFromPath(vault.abs(path)); if (!im.isEmpty()) return { resim: jpg(im), metin: `${path} · ${im.getSize().width}×${im.getSize().height}` } }
   if (!page) throw new Error('Program henüz hazır değil')
   const wide = extOf(path) === 'canvas', width = clamp(a.w, 280, 1920, wide ? 1500 : 900), height = clamp(a.h, 200, 1600, wide ? 950 : 760)
-  const w = new BrowserWindow({ width, height, useContentSize: true, show: false, frame: false, skipTaskbar: true, focusable: false, backgroundColor: '#161616', webPreferences: { preload: page.preload, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, offscreen: true, backgroundThrottling: false, additionalArguments: [`--tlk-dil=${EN ? 'en' : 'tr'}`, `--tlk-bak=:${encodeURIComponent(a.kart ?? '')}`] } })
+  const w = new BrowserWindow({ width, height, useContentSize: true, show: false, frame: false, skipTaskbar: true, focusable: false, backgroundColor: '#161616', webPreferences: { preload: page.preload, contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, webviewTag: false, offscreen: true, backgroundThrottling: false, additionalArguments: [`--tlk-dil=${EN ? 'en' : 'tr'}`, `--tlk-bak=:${encodeURIComponent(a.kart ?? '')}`] } })
   // Kart bu pencerede internete ve yerel servislere çıkamaz: bakmak için açılan kopya dışarıda iş yapmasın.
   const net = { no: 0 }; shutNet(w.webContents.id, net)
   mine.add(w); w.webContents.setAudioMuted(true); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e) => e.preventDefault())

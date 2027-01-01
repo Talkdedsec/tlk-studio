@@ -105,9 +105,9 @@ export const page = (pid: string, p: string) => {
   if (p === '__mod') { const f = join(home(), pid, 'mod.js'); return existsSync(f) ? f : null }
   const base = join(home(), pid), f = resolve(base, p); return f.startsWith(base + sep) && existsSync(f) && !lstatSync(f).isSymbolicLink() ? f : null
 }
-const READY = () => join(app.getAppPath().replace(/app\.asar$/, 'app.asar.unpacked'), 'resources', 'eklentiler')
+const READY = () => join(app.getAppPath().replace(/app\.asar$/, 'app.asar.unpacked'), 'resources', 'mods')
 export const ready = (): Plugin[] => existsSync(READY()) ? readdirSync(READY()).flatMap((x) => { try { return [read(join(READY(), x))] } catch { return [] } }) : []
-export const add = (pid: string) => { if (!ready().some((p) => p.id === pid)) throw new Error('Mod bulunamadı'); return install(join(READY(), pid)) }
+export const add = (pid: string) => { const at = existsSync(READY()) && readdirSync(READY()).map((x) => join(READY(), x)).find((d) => { try { return read(d).id === pid } catch { return false } }); if (!at) throw new Error('Mod bulunamadı'); return install(at) }
 export const sample = () => {
   let n = 1; while (existsSync(join(home(), `modum-${n}`))) n++
   const d = join(home(), `modum-${n}`); mkdirSync(d)

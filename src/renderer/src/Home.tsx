@@ -1,4 +1,4 @@
-import { LOC, dec } from '@shared/dil'
+import { LOC, dec } from '@shared/lang'
 import { Bot } from './Bot'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Plus } from './icons'

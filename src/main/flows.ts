@@ -1,4 +1,4 @@
-import { LOC } from '@shared/dil'
+import { LOC } from '@shared/lang'
 import type { CanvasDoc, CanvasEdge, CanvasNode, FlowConf, FlowPending, FlowState } from '@shared/types'
 import { baseOf, dirOf, fold, id } from '@shared/canvas'
 import * as files from './files'

@@ -1,4 +1,4 @@
-import { LOC } from '@shared/dil'
+import { LOC } from '@shared/lang'
 import * as accounts from './accounts'
 import { app, dialog, nativeTheme } from 'electron'
 import { randomBytes, timingSafeEqual } from 'crypto'

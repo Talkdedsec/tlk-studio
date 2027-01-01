@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { id } from '@shared/canvas'
-import { which } from './which'
+import { tool, which } from './which'
 import { put } from './disk'
 import { isRemote, place, quote, spawnRemote } from './place'
 // Akışın komut ve web adımları. İzin verilen komutlar kasada değil program verisinde durur: tuvali ya da terminal dosyasını değiştiren bir ajan kendine izin açamaz.
@@ -16,7 +16,7 @@ export const trust = (cwd: string, cmd: string) => { if (!trusted(cwd, cmd)) put
 export const list = (clear?: boolean) => { if (clear) rmSync(file(), { force: true }); return allowed().map((x) => ({ cwd: x.slice(0, x.indexOf('\n')), cmd: x.slice(x.indexOf('\n') + 1) })) }
 
 const MAX = 12000, LIMIT = 10 * 60e3
-const end = (c: ChildProcess) => { if (!c.pid) return; if (process.platform === 'win32') spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true }); else try { process.kill(-c.pid, 'SIGKILL') } catch { c.kill('SIGKILL') } }
+const end = (c: ChildProcess) => { if (!c.pid) return; if (process.platform === 'win32') spawn(tool('taskkill'), ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true }); else try { process.kill(-c.pid, 'SIGKILL') } catch { c.kill('SIGKILL') } }
 /** Sunucuda çalışan komut: önceki adımın metni ilk satırda gelir; bağlantı kapanınca (durdur, süre dolması) komut da kapanır. */
 const FAR = (cmd: string) => `f=$(mktemp); IFS= read -r l; printf %s "$l" | base64 -d > "$f"; exec 3<&0; export ATOLYE_GELEN="$f" NO_COLOR=1; sh -c ${quote(cmd)} </dev/null 3<&- & k=$!; ( exec >/dev/null 2>&1; cat <&3; pkill -TERM -P $k; kill -TERM $k ) & w=$!; exec 3<&-; wait $k; c=$?; { kill $w; wait $w; } 2>/dev/null; rm -f "$f"; exit $c`
 export interface Run { done: Promise<{ code: number | null; out: string; late: boolean }>; stop: () => void }

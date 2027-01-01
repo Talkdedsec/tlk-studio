@@ -1,10 +1,11 @@
-import { LOC } from '@shared/dil'
+import { LOC } from '@shared/lang'
 import { Bot } from './Bot'
 import { useEffect, useState } from 'react'
 import type { Custom, Later, Limit, Provider, RemoteState, Server } from '@shared/types'
 import { APIS } from '@shared/apis'
 import { api, attempt, flat, get, prompt, prefsAt, sure, toast, patchSettings, useS } from './store'
 import { Paste } from './Bring'
+import { Pop } from './Pop'
 import { Term, killTerm } from './Cards'
 import { nameOf } from './names'
 import { WINDOWS } from './os'
@@ -99,10 +100,10 @@ export const LaterBox = ({ path, provider, text, skills = [], list, done, close 
   const [at, setAt] = useState(() => local(Date.now() + 36e5)), [every, setEvery] = useState<Later['every'] | ''>(''), tom = new Date(); tom.setDate(tom.getDate() + 1); tom.setHours(9, 0, 0, 0)
   const [lim, setLim] = useState<Limit | null>(null); useEffect(() => { if (provider === 'codex' || provider === 'claude') void api.usage.limits().then((l) => setLim(l.filter((x) => x.name.startsWith('Claude') === (provider === 'claude') && x.resets && x.resets > Date.now()).sort((a, b) => b.used - a.used)[0] ?? null), () => {}) }, [provider])
   const go = (t: number) => void attempt(api.chat.later(path, { text, at: t, every: every || undefined, ...(skills.length ? { skills } : {}) }).then(() => { done(); toast(`${new Date(t).toLocaleString(LOC, { weekday: 'short', hour: '2-digit', minute: '2-digit' })} için ayarlandı`) }))
-  return <div className="pop later"><h6>Sonra gönder</h6>
+  return <Pop end><h6>Sonra gönder</h6>
     {text || skills.length ? <><div className="seg wrap">{EVERY.map(([k, l]) => <button key={l} className={every === k ? 'on' : ''} onClick={() => setEvery(k)}>{l}</button>)}</div>{([[30, '30 dakika'], [60, '1 saat'], [180, '3 saat']] as const).map(([m, l]) => <button key={m} className="opt" onClick={() => go(Date.now() + m * 6e4)}>{l} sonra</button>)}<button className="opt" onClick={() => go(tom.getTime())}>Yarın 09.00</button>{lim && <button className="opt" onClick={() => go(lim.resets! + 6e4)}>Kullanım hakkı yenilenince<small>{new Date(lim.resets!).toLocaleString(LOC, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</small></button>}<div className="row"><input type="datetime-local" aria-label="Gönderme zamanı" value={at} min={local(Date.now())} onChange={(e) => setAt(e.target.value)} /><button className="pri" disabled={!(new Date(at).getTime() > Date.now())} onClick={() => go(new Date(at).getTime())}>Ayarla</button></div><small>TLK Studio kapalıysa açılınca gider.</small></> : <small>Önce iletini yaz.</small>}
     {list.length > 0 && <><h6>Bekleyenler</h6>{list.map((l) => <div key={l.id} className="row"><span className="cut" title={l.text.slice(0, 300)}>{l.skills?.map((k) => `/${k} `)}{l.text}</span><small>{new Date(l.at).toLocaleString(LOC, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{l.every ? ` · ${EVERY.find((x) => x[0] === l.every)![1]}` : ''}{l.held && <b title="Dosya program dışında değişmiş. Göndermek için “Şimdi”ye bas ya da iletiyi sil."> · onay bekliyor</b>}</small><button title="Zamanını beklemeden gönder" onClick={() => void attempt(api.chat.laterNow(path, l.id))}>Şimdi</button><button onClick={() => sure('Bekleyen ileti silinsin mi?', 'Sil', () => void attempt(api.chat.unlater(path, l.id)), l.text.slice(0, 200) || undefined)}>Sil</button></div>)}</>}
-    <div className="row"><span className="grow" /><button onClick={close}>Kapat</button></div></div>
+    <div className="row"><span className="grow" /><button onClick={close}>Kapat</button></div></Pop>
 }
 
 const EMPTY = { name: '', kind: 'api' as 'api' | 'acp', line: '', model: '', key: '' }

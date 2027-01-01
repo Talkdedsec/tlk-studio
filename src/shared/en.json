@@ -2878,5 +2878,6 @@
 "Devamı ekranda. Okuyup ekrandan izin ver ya da “reddet” de.": "The rest is on the screen. Read it and allow it there, or say “deny”.",
 "Bu uzun; okuyup ekrandan izin ver.": "This one is long; read it and allow it on the screen.",
 "Mikrofon bağlantısı koptu; söylediğin yazıya çevriliyor": "The microphone disconnected; what you said is being turned into text",
-"Pencere hâlâ açık; bir şey soruyor olabilir.{0}": "The window is still open; it may be asking something.{0}"
+"Pencere hâlâ açık; bir şey soruyor olabilir.{0}": "The window is still open; it may be asking something.{0}",
+"Bu kopya bu programın açtığı bir kopya değil, dokunulmadı": "This app did not create this copy, so nothing was changed"
 }

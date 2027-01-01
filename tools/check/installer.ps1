@@ -8,7 +8,7 @@ function Get-Win { $A::RootElement.FindFirst('Children', [Windows.Automation.Pro
 function Get-Part($id) { $w = Get-Win; if ($w) { $w.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty, $id)) } }
 function Get-Text { $w = Get-Win; if ($w) { ($w.FindAll('Descendants', $all) | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' | ' } }
 function Push-Part($id) { (Get-Part $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700 }
-function Save-Shot { $script:n++; $r = (Get-Win).Current.BoundingRectangle; $i = [Drawing.Bitmap]::new([int]$r.Width, [int]$r.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $i.Size); $i.Save("$PWD\dene-kurulum-$script:n.png"); $g.Dispose(); $i.Dispose() }
+function Save-Shot { $script:n++; $r = (Get-Win).Current.BoundingRectangle; $i = [Drawing.Bitmap]::new([int]$r.Width, [int]$r.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $i.Size); $i.Save("$PWD\check-installer-$script:n.png"); $g.Dispose(); $i.Dispose() }
 function Stop-Bad($t) { "KALDI: $t"; "ekran: $(Get-Text)"; if (Get-Win) { Save-Shot }; exit 1 }
 for ($i = 0; $i -lt 60 -and -not (Get-Part 'ana'); $i++) { Start-Sleep 1 }
 if (-not (Get-Part 'ana')) { Stop-Bad 'kurulum penceresi açılmadı' }

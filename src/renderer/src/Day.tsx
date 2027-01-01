@@ -1,4 +1,4 @@
-import { LOC, dec } from '@shared/dil'
+import { LOC, dec } from '@shared/lang'
 import { useEffect, useState } from 'react'
 import type { DaySum, Limit } from '@shared/types'
 import { baseOf } from '@shared/canvas'

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { remarkMark, tokens } from '../src/renderer/src/renk'
+import { remarkMark, tokens } from '../src/renderer/src/highlight'
 const got = (s: string, l: string) => tokens(s, l).filter((x) => x.c).map((x) => `${x.c}:${x.t}`)
 test('kod renkleri metni bozmaz', () => {
   expect(got('const a = "x" // not', 'ts')).toEqual(['key:const', 'str:"x"', 'com:// not']); expect(got('def f(): # x', 'py')).toEqual(['key:def', 'fun:f', 'com:# x'])

@@ -38,40 +38,40 @@ jobs:
         # Windows is only the client in real use; there the rest of the checks still run without a server.
         continue-on-error: ${{ runner.os == 'Windows' }}
         shell: bash
-        run: bash araclar/dene/sunucu.sh
+        run: bash tools/check/ssh-server.sh
       # The finished package is installed and opened: window, files, terminal, chats, flows and a remote folder must work. Then it updates itself from a local release page.
       - name: Try the Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          ./araclar/dene/kurulum.ps1 (Get-Item dist/TLK-Studio-Setup-*.exe).FullName 'C:\tlk'
+          ./tools/check/installer.ps1 (Get-Item dist/TLK-Studio-Setup-*.exe).FullName 'C:\tlk'
           if ($LASTEXITCODE) { exit 1 }
-          node araclar/dene/tasinabilir.cjs (Get-Item dist/TLK-Studio-Portable-*.zip).FullName
+          node tools/check/portable.cjs (Get-Item dist/TLK-Studio-Portable-*.zip).FullName
           if ($LASTEXITCODE) { exit 1 }
-          node araclar/dene/dene.cjs 'C:\tlk\TLK Studio\TLK Studio.exe' dene.png
+          node tools/check/app.cjs 'C:\tlk\TLK Studio\TLK Studio.exe' check.png
           if ($LASTEXITCODE) { exit 1 }
-          node araclar/dene/guncelle.cjs 'C:\tlk\TLK Studio\TLK Studio.exe' (Get-Item dist/TLK-Studio-Setup-*.exe).FullName
+          node tools/check/update.cjs 'C:\tlk\TLK Studio\TLK Studio.exe' (Get-Item dist/TLK-Studio-Setup-*.exe).FullName
       - name: Try the Mac disk image
         if: runner.os == 'macOS'
         run: |
           hdiutil attach -nobrowse -mountpoint /tmp/tlk dist/TLK-Studio-*-$(node -p process.arch).dmg
           cp -R "/tmp/tlk/TLK Studio.app" /Applications/
           codesign --verify --deep --strict "/Applications/TLK Studio.app"
-          node araclar/dene/dene.cjs "/Applications/TLK Studio.app/Contents/MacOS/TLK Studio" dene.png
-          node araclar/dene/guncelle.cjs "/Applications/TLK Studio.app/Contents/MacOS/TLK Studio" dist/TLK-Studio-*-$(node -p process.arch).dmg
+          node tools/check/app.cjs "/Applications/TLK Studio.app/Contents/MacOS/TLK Studio" check.png
+          node tools/check/update.cjs "/Applications/TLK Studio.app/Contents/MacOS/TLK Studio" dist/TLK-Studio-*-$(node -p process.arch).dmg
       - name: Try the Linux packages
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y ./dist/TLK-Studio-*.deb
-          xvfb-run -a node araclar/dene/dene.cjs "$(command -v tlk-studio)" dene.png
+          xvfb-run -a node tools/check/app.cjs "$(command -v tlk-studio)" check.png
           chmod +x dist/TLK-Studio-*.AppImage
-          UZAK= xvfb-run -a node araclar/dene/dene.cjs dist/TLK-Studio-*.AppImage dene-appimage.png
-          xvfb-run -a node araclar/dene/guncelle.cjs dist/TLK-Studio-*.AppImage dist/TLK-Studio-*.AppImage
+          UZAK= xvfb-run -a node tools/check/app.cjs dist/TLK-Studio-*.AppImage check-appimage.png
+          xvfb-run -a node tools/check/update.cjs dist/TLK-Studio-*.AppImage dist/TLK-Studio-*.AppImage
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screens-${{ matrix.name }}
-          path: dene*.png
+          path: check*.png
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-artifact@v7

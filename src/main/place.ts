@@ -1,3 +1,4 @@
+import { tool } from './which'
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
 /** Çalışma yeri: bu bilgisayarda bir klasör ya da ssh://kullanıcı@sunucu[:port]/yol */
 export interface Place { path: string; host?: string; port?: string }
@@ -26,4 +27,4 @@ export const sshArgs = (p: Place, line: string, tty = false, more: string[] = []
 export const cdLine = (path: string) => `cd ${dir(path)}`
 /** Uzakta etkileşimli kabuk; run verilirse önce o çalışır, kabuk açık kalır. */
 export const remoteShell = (p: Place, run?: string) => `cd ${dir(p.path)} && exec "\${SHELL:-sh}" -l${run ? `c ${quote(`${run}; exec "\${SHELL:-sh}" -l`)}` : ''}`
-export const spawnRemote = (p: Place, argv: string[]): ChildProcessWithoutNullStreams => spawn('ssh', sshArgs(p, remoteLine(p, argv)), { windowsHide: true })
+export const spawnRemote = (p: Place, argv: string[]): ChildProcessWithoutNullStreams => spawn(tool('ssh'), sshArgs(p, remoteLine(p, argv)), { windowsHide: true })

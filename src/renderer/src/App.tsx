@@ -1,5 +1,5 @@
 import { TalkPill } from './Talk'
-import { LOC } from '@shared/dil'
+import { LOC } from '@shared/lang'
 import { Who } from './Head'
 import { hueOf } from './hue'
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'

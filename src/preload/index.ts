@@ -33,6 +33,10 @@ const api = {
   pathOf: (f: File) => webUtils.getPathForFile(f),
   on: (cb: (e: AppEvent) => void) => { const h = (_: unknown, e: AppEvent) => cb(e); ipcRenderer.on('event', h); return () => ipcRenderer.off('event', h) }
 } as unknown as Api
+// Mod ve kart çerçeveleri programa ulaşamaz. CSP'nin kapsamadığı WebRTC de kapanır; yoksa internet izni olmayan bir mod dışarı veri yollayabilirdi.
+if (!process.isMainFrame) contextBridge.executeInMainWorld({ func: () => { for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection']) delete (window as unknown as Record<string, unknown>)[k] } })
+else {
 contextBridge.exposeInMainWorld('api', api); if (bak !== undefined) contextBridge.exposeInMainWorld('bakis', decodeURIComponent(bak))
 // Dil, sayfanın yazıları yüklenmeden önce bilinmeli.
 contextBridge.exposeInMainWorld('dil', process.argv.includes('--tlk-dil=en') ? 'en' : 'tr')
+}

@@ -14,12 +14,12 @@
   "private": true,
   "main": "out/main/index.js",
   "scripts": {
-    "dev": "node araclar/masa.cjs && electron-vite dev",
-    "build": "node araclar/masa.cjs && electron-vite build",
+    "dev": "node tools/desktop.cjs && electron-vite dev",
+    "build": "node tools/desktop.cjs && electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "dist": "npm run build && electron-builder --win --publish never && node build/kurulum.cjs && node build/tasinabilir.cjs",
+    "dist": "npm run build && electron-builder --win --publish never && node build/installer.cjs && node build/portable.cjs",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never"
   },
@@ -93,15 +93,15 @@
         "en_US",
         "tr_TR"
       ],
-      "uninstallerSidebar": "build/kurulum-yan.bmp",
-      "installerHeader": "build/kurulum-ust.bmp",
-      "include": "build/kurulum.nsh"
+      "uninstallerSidebar": "build/installer-sidebar.bmp",
+      "installerHeader": "build/installer-header.bmp",
+      "include": "build/installer.nsh"
     },
     "electronLanguages": [
       "tr",
       "en-US"
     ],
-    "afterPack": "build/sade.cjs",
+    "afterPack": "build/slim.cjs",
     "compression": "maximum",
     "mac": {
       "target": [

@@ -24,6 +24,11 @@ test('yeniden adlandırma tuvaldeki kartı takip eder', async () => {
   const b = await v.rename(a, 'Yeni ad')
   expect(b).toBe('Yeni ad.md'); expect(JSON.parse(await v.read('T.canvas')).nodes[0].file).toBe(b)
 })
+test('klasörün adı değişince ona bağlı çerçeve de yeni adı izler', async () => {
+  v.create('Eski', 'A', '.md', 'a'); v.create('', 'Bag', '.canvas', JSON.stringify({ nodes: [{ id: 'g', type: 'group', x: 0, y: 0, width: 9, height: 9, atolye: { folder: 'Eski', live: true, seen: ['Eski/A.md', 'B.md'] } }], edges: [] }))
+  await v.rename('Eski', 'Yeni')
+  expect(JSON.parse(await v.read('Bag.canvas')).nodes[0].atolye).toMatchObject({ folder: 'Yeni', seen: ['Yeni/A.md', 'B.md'] })
+})
 test('silinen dosya çöpten geri gelir, aynı ad doluysa üstüne yazmaz', async () => {
   const a = v.create('', 'Sil', '.md', 'eski'), t = await v.remove(a)
   expect(existsSync(join(dir, a))).toBe(false)

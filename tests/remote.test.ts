@@ -7,7 +7,7 @@ import { join } from 'path'
 const BASH = process.platform === 'win32' ? 'C:/Program Files/Git/usr/bin/bash.exe' : 'bash', H = mkdtempSync(join(tmpdir(), 'tlk-uzak-')), log: string[][] = []
 let deny = 0
 vi.mock('child_process', async (real) => { const c = await real<typeof import('child_process')>(); return { ...c, spawn: (b: string, a: string[], o: any) => {
-  if (b !== 'ssh') return c.spawn(b, a, o)
+  if (!/(^|[\\/])ssh(\.exe)?$/i.test(b)) return c.spawn(b, a, o)
   log.push(a); const line = a.at(-1)!, no = a.includes('-R') && deny-- > 0
   return c.spawn(BASH, ['-c', no ? 'echo "Error: remote port forwarding failed for listen port" >&2; exit 255' : line], { ...o, env: { ...process.env, HOME: H.replace(/^([A-Z]):/, (_m, d) => '/' + d.toLowerCase()).replace(/\\/g, '/'), PATH: process.platform === 'win32' ? 'C:\\Program Files\\Git\\usr\\bin;C:\\Program Files\\Git\\cmd' : process.env.PATH } })
 } } })

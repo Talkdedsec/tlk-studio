@@ -1,5 +1,5 @@
 import { MAC, WINDOWS } from './os'
-import { dec, EN } from '@shared/dil'
+import { dec, EN } from '@shared/lang'
 import { useEffect, useRef, useState } from 'react'
 import type { VoiceState } from '@shared/types'
 import { api, attempt, sure, toast, useS } from './store'

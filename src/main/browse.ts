@@ -7,7 +7,7 @@ import { emit } from './bus'
 import { getSettings } from './settings'
 import { upload } from './files'
 import { fold } from '@shared/canvas'
-import { inEnglish } from '@shared/dil'
+import { inEnglish } from '@shared/lang'
 import { FILE, HIT, READ, POINT, FILL, CLICK, TYPE, KEY } from './pagescript'
 // Ajanların kullandığı tarayıcı. İki yer var: TLK Studio'nun içi ('ic') ve kullanıcının kendi tarayıcısı ('benim').
 // İkisi de aynı dille (CDP) sürülür. Ajan kullanıcının tarayıcısında yalnız kendi açtığı pencereyi görür. Arka sekmede resim alınamadığı için ayrı pencere gerekir.

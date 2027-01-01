@@ -1,7 +1,8 @@
 import { execFile } from 'child_process'
+import { tool } from './which'
 /** Projenin kendi git ayarı, dosyalar listelenirken komut çalıştırabilir (fsmonitor, filter). Hazır indirilen bir projede bu istenmez; Git LFS dışındakiler kapatılır. */
 export const safeEnv = (cwd: string) => new Promise<Record<string, string>>((ok) => {
-  execFile('git', ['config', '--show-scope', '--null', '--get-regexp', '^filter\\..*\\.(clean|smudge|process|required)$'], { cwd, timeout: 8000, windowsHide: true }, (_e, out) => {
+  execFile(tool('git'), ['config', '--show-scope', '--null', '--get-regexp', '^filter\\..*\\.(clean|smudge|process|required)$'], { cwd, timeout: 8000, windowsHide: true }, (_e, out) => {
     ok(offOf(String(out ?? '')))
   })
 })

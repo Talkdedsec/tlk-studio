@@ -42,7 +42,7 @@ const plugin = (root) => {
         }
       })
       if (!n) return
-      m.append("\nimport { L as __L, T as __T } from '@shared/dil'\n"); return { code: m.toString(), map: m.generateMap({ hires: true }) }
+      m.append("\nimport { L as __L, T as __T } from '@shared/lang'\n"); return { code: m.toString(), map: m.generateMap({ hires: true }) }
     }
   }
 }

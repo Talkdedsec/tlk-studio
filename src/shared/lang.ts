@@ -5,7 +5,7 @@ export const LOC = EN ? 'en-US' : 'tr-TR'
 /** Ondalık ayırıcı: Türkçede virgül. */
 export const dec = (s: string) => (EN ? s : s.replace('.', ','))
 export const pct = (n: number | string) => (EN ? `${n}%` : `%${n}`)
-/** Çeviri. Kaynakta elle yazılmaz: araclar/dil.cjs sözlükteki yazıları derlerken buna bağlar.
+/** Çeviri. Kaynakta elle yazılmaz: tools/translate.cjs sözlükteki yazıları derlerken buna bağlar.
  *  {0} sırayla değerler; {0|file|files} sayıya göre tekil ya da çoğul. */
 export const say = (table: Record<string, string>, k: string, a: unknown[]) => {
   const t = table[k] ?? k

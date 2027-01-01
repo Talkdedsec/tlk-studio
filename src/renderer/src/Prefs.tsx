@@ -1,5 +1,5 @@
 import { keyText } from './os'
-import { dec, EN, pct } from '@shared/dil'
+import { dec, EN, pct } from '@shared/lang'
 import { Bot as Logo } from './Bot'
 import { VoiceRows } from './Voice'
 import { HelperPage } from './Talk'

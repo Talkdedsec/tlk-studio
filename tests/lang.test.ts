@@ -3,9 +3,9 @@ import { readdirSync, readFileSync } from 'fs'
 import { createRequire } from 'module'
 import { basename, join } from 'path'
 import en from '../src/shared/en.json'
-import { inEnglish, say } from '../src/shared/dil'
+import { inEnglish, say } from '../src/shared/lang'
 import { swapAlways } from '../src/shared/enhtml'
-const { scan, plugin, SKIP } = createRequire(import.meta.url)('../araclar/dil.cjs') as { SKIP: RegExp; scan: (c: string, f: (k: string, s: string, n: { loc: { start: { line: number } } }) => void) => void; plugin: (r: string) => { buildStart(): void; transform(c: string, id: string): { code: string } | undefined } }
+const { scan, plugin, SKIP } = createRequire(import.meta.url)('../tools/translate.cjs') as { SKIP: RegExp; scan: (c: string, f: (k: string, s: string, n: { loc: { start: { line: number } } }) => void) => void; plugin: (r: string) => { buildStart(): void; transform(c: string, id: string): { code: string } | undefined } }
 const T = en as Record<string, string>, TR = /[ğüşıöçĞÜŞİÖÇ]/
 const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []))
 /** Çevrilmesi gerekmeyenler: dosya adları, arama kuralları. */
@@ -27,7 +27,7 @@ test('derleme yazıları sözlüğe bağlar, kod ve anahtarlara dokunmaz', () =>
 })
 test('hazır sayfalarda Türkçe kalmaz', async () => {
   const { PHONE } = await import('../src/main/phone'), { CARDS } = await import('../src/shared/kit')
-  const pages = [PHONE, ...CARDS.map((c) => c.name + c.html), ...['durum-panosu', 'odak-saati'].map((x) => readFileSync(`resources/eklentiler/${x}/index.html`, 'utf8')), ...readdirSync('resources/eklentiler').map((x) => { const m = JSON.parse(readFileSync(`resources/eklentiler/${x}/plugin.json`, 'utf8')); return m.name + m.description })]
+  const pages = [PHONE, ...CARDS.map((c) => c.name + c.html), ...['status-board', 'focus-timer'].map((x) => readFileSync(`resources/mods/${x}/index.html`, 'utf8')), ...readdirSync('resources/mods').map((x) => { const m = JSON.parse(readFileSync(`resources/mods/${x}/plugin.json`, 'utf8')); return m.name + m.description })]
   for (const c of CARDS) expect(T[c.name]).toBe(swapAlways(c.name))
   for (const x of pages) expect(swapAlways(x).replace(/\/\/ .*|<!--.*?-->/g, '').match(/.{0,30}[ğüşıöçĞÜŞİÖÇ].{0,30}/g)).toBeNull()
 })
@@ -36,7 +36,7 @@ test('sayfaya gönderilen işlevler İngilizcede de geçerli kod kalır', async 
   for (const f of Object.values(page).filter((x) => typeof x === 'function')) { const s = inEnglish(f as Function, true); expect(() => new Function(`return (${s})`)).not.toThrow(); expect(s.match(/[ğüşıöçĞÜŞİÖÇ][^\n]{0,40}/g)).toBeNull() }
 })
 test('araçların zorunlu alan adları çevrilmez', async () => {
-  const { scan } = require('../araclar/dil.cjs'), src = readFileSync('src/main/control.ts', 'utf8'), T = JSON.parse(readFileSync('src/shared/en.json', 'utf8')), bad: string[] = []
+  const { scan } = require('../tools/translate.cjs'), src = readFileSync('src/main/control.ts', 'utf8'), T = JSON.parse(readFileSync('src/shared/en.json', 'utf8')), bad: string[] = []
   const spans = [...src.matchAll(/need: \[[^\]]*\]/g)].map((m) => [m.index, m.index + m[0].length])
   expect(spans.length).toBeGreaterThan(20)
   scan(src, (_k: string, s: string, n: { start: number }) => { if ((s in T || `control.ts|${s}` in T) && spans.some(([a, b]) => n.start > a && n.start < b)) bad.push(s) })

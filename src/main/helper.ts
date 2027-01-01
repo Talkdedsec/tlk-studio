@@ -1,4 +1,4 @@
-import { EN } from '@shared/dil'
+import { EN } from '@shared/lang'
 import { app } from 'electron'
 import { existsSync, mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'

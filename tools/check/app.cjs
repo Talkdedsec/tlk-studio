@@ -1,10 +1,10 @@
-// Paketlenmiş programı boş bir çalışma klasörüyle açar: ekran geliyor mu, dosya yazılıyor mu, terminal çalışıyor mu? Kullanım: node araclar/dene/dene.cjs PROGRAM [goruntu.png]
-// Sohbet ve akış sahte Claude ile denenir. UZAK=ssh://kişi@sunucu:port/~/klasör verilirse (sunucu.sh hazırlar) aynı işler o sunucuda da yapılır.
+// Paketlenmiş programı boş bir çalışma klasörüyle açar: ekran geliyor mu, dosya yazılıyor mu, terminal çalışıyor mu? Kullanım: node tools/check/app.cjs PROGRAM [image.png]
+// Sohbet ve akış sahte Claude ile denenir. UZAK=ssh://kişi@sunucu:port/~/klasör verilirse (ssh-server.sh hazırlar) aynı işler o sunucuda da yapılır.
 const { spawn } = require('child_process'), { chmodSync, mkdtempSync, mkdirSync, readFileSync, existsSync, writeFileSync } = require('fs'), { tmpdir } = require('os'), { delimiter, join, resolve } = require('path'), { execFileSync } = require('child_process')
-const [, , exe, shot = 'dene.png'] = process.argv, base = mkdtempSync(join(tmpdir(), 'tlk-dene-')), kasa = join(base, 'kasa'), veri = join(base, 'veri'), port = 9471
+const [, , exe, shot = 'check.png'] = process.argv, base = mkdtempSync(join(tmpdir(), 'tlk-dene-')), kasa = join(base, 'kasa'), veri = join(base, 'veri'), port = 9471
 const bin = join(base, 'bin'), proje = join(base, 'proje'), UZAK = process.env.UZAK, J = JSON.stringify
 for (const d of [kasa, veri, bin, proje]) mkdirSync(d)
-const sahte = join(__dirname, 'claude.mjs'); if (process.platform === 'win32') { writeFileSync(join(bin, 'claude.mjs'), readFileSync(sahte)); writeFileSync(join(bin, 'claude.cmd'), '@node "%~dp0\\claude.mjs" %*\r\n') } else { writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec '${process.execPath}' '${sahte}' "$@"\n`); chmodSync(join(bin, 'claude'), 0o755) }
+const sahte = join(__dirname, 'fake-claude.mjs'); if (process.platform === 'win32') { writeFileSync(join(bin, 'claude.mjs'), readFileSync(sahte)); writeFileSync(join(bin, 'claude.cmd'), '@node "%~dp0\\claude.mjs" %*\r\n') } else { writeFileSync(join(bin, 'claude'), `#!/bin/sh\nexec '${process.execPath}' '${sahte}' "$@"\n`); chmodSync(join(bin, 'claude'), 0o755) }
 const env = { ...process.env, ATOLYE_DATA: veri, ATOLYE_VAULT: kasa, ATOLYE_GIZLI: '1', ATOLYE_YOL: 'sabit', PATH: [bin, ...process.env.PATH.split(delimiter).filter((d) => !['claude', 'claude.exe', 'claude.cmd'].some((n) => existsSync(join(d, n))))].join(delimiter) }; for (const k of Object.keys(env)) if (k === 'ELECTRON_RUN_AS_NODE' || (k !== 'PATH' && k.toUpperCase() === 'PATH')) delete env[k]
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), kid = spawn(resolve(exe), [`--remote-debugging-port=${port}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
 let out = '', code; const add = (d) => (out = (out + d).slice(-6000)); kid.stdout.on('data', add); kid.stderr.on('data', add); kid.on('exit', (c, s) => (code = c ?? s)); kid.on('error', (e) => (code = e.message))
@@ -32,6 +32,16 @@ const go = async () => {
   const agree = async (c, ms = 30000) => { let s; for (const e = Date.now() + ms; Date.now() < e; await wait(200)) { s = await state(c); if (s.ask) { await ev(`api.chat.decide(${J(c)}, ${J(s.ask.id)}, { ok: true })`); return s.ask } } throw new Error('izin sorulmadı ' + J(s)) }
   // Gerçek hesapla asla denenmez.
   const cl = (await ev(`api.agents.providers()`)).find((x) => x.id === 'claude'); if (!cl?.path?.startsWith(bin)) throw new Error('sahte Claude bulunamadı, deneme yapılmadı: ' + cl?.path)
+  // Kartların biçimi gerçekten ölçülür: başka bir ekranın görünüm kuralı kartlara sızarsa burada yakalanır.
+  await part('tuval', async () => {
+    const c = await chat('', 'Tuval sohbeti'), n = await ev(`api.vault.create('', 'Tuval notu', '.md', '# Not')`); writeFileSync(join(kasa, 'Biçim.canvas'), J({ nodes: [{ id: 'a', type: 'file', file: c, x: 0, y: 0, width: 440, height: 560 }, { id: 'b', type: 'file', file: n, x: 480, y: 0, width: 320, height: 300 }], edges: [] }))
+    await ev(`[...document.querySelectorAll('button')].find((b) => /^(Atla|Skip)$/.test(b.textContent.trim()))?.click()`)
+    const row = `[...document.querySelectorAll('.side .row-f')].find((e) => e.querySelector('span')?.textContent.trim() === 'Biçim')`
+    await until('tuval listede', '!!' + row); await ev(`${row}.click()`); await until('kartlar açıldı', `!!document.querySelector('[data-node=a] .composer textarea') && !!document.querySelector('[data-node=b] .head')`)
+    const box = (x) => ev(`(() => { const e = document.querySelector(${J(x)}), r = e.getBoundingClientRect(), k = document.querySelector('[data-node=a]'), z = k.getBoundingClientRect().width / k.offsetWidth; return { x: r.x / z, y: r.y / z, w: r.width / z, h: r.height / z } })()`)
+    const k = await box('[data-node=a]'), h = await box('[data-node=a]>.head'), y = await box('[data-node=a] .composer'), e = await box('[data-node=a]>.rs.right'), d = await box('[data-node=b]>.head')
+    must('kart başlığı tek satır', h.h < 60 && h.w > 400 && d.h < 60 && d.w > 290, { h, d }); must('yazı kutusu kartın içinde', y.w > 300 && y.h > 40 && y.y + y.h <= k.y + k.h + 1, { k, y }); must('boyut tutamağı kenar boyunca', e.h > 400 && e.w < 20, e)
+  })
   await part('sohbet', async () => {
     const c = await chat('', 'Deneme sohbeti'); await send(c, 'merhaba dünya'); let s = await reply(c); must('cevap geldi', /burada \| .*merhaba dünya/.test(s.text), s)
     const git = (...a) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@a', '-c', 'core.autocrlf=false', ...a], { cwd: proje }); writeFileSync(join(proje, 'a.txt'), 'bir\n'); git('init', '-q'); git('add', '.'); git('commit', '-qm', 'a')

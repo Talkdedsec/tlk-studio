@@ -1,4 +1,4 @@
-import { EN } from '@shared/dil'
+import { EN } from '@shared/lang'
 import { Ear, aloud, choose, exact, order } from '@shared/ear'
 import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
@@ -110,8 +110,8 @@ export const TalkBar = () => {
   const { phase, heard, ask, path } = useTalk(), busy = useS((s) => s.chats[path]?.status === 'working'), dot = useRef<HTMLElement>(null)
   useEffect(() => { level = (v) => { if (dot.current) dot.current.style.transform = `scale(${1 + Math.min(1, v * 8)})` }; return () => { level = null } }, [])
   if (alone) return null
-  if (phase === 'off') return <div className="talk"><button className="go" onClick={() => void startTalk()}><Mic size={15} />Sesle konuş</button><small>Mikrofon açık kalır; söylediğini yapar, cevabı okur.</small></div>
-  return <div className="talk on" role="status"><i ref={dot} /><div><b>{ask && phase === 'open' ? 'Cevabını bekliyorum' : busy && phase === 'open' ? 'Çalışıyor, dinliyorum' : WORD[phase]}</b><small title={heard}>{heard ? `“${heard}”` : 'Durdurmak için “dur”, kapatmak için “mikrofonu kapat” de.'}</small></div>
+  if (phase === 'off') return <div className="voicebar"><button className="go" onClick={() => void startTalk()}><Mic size={15} />Sesle konuş</button><small>Mikrofon açık kalır; söylediğini yapar, cevabı okur.</small></div>
+  return <div className="voicebar on" role="status"><i ref={dot} /><div><b>{ask && phase === 'open' ? 'Cevabını bekliyorum' : busy && phase === 'open' ? 'Çalışıyor, dinliyorum' : WORD[phase]}</b><small title={heard}>{heard ? `“${heard}”` : 'Durdurmak için “dur”, kapatmak için “mikrofonu kapat” de.'}</small></div>
     {phase === 'say' && <button onClick={() => { quiet(); put({ phase: 'open' }) }}>Sustur</button>}<button title="Mikrofonu kapat" onClick={stopTalk}><X size={13} />Kapat</button></div>
 }
 /** Mikrofon açıkken üst çubukta hep görünür. */

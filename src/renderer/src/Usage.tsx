@@ -1,4 +1,4 @@
-import { LOC, dec, pct } from '@shared/dil'
+import { LOC, dec, pct } from '@shared/lang'
 import { Bot } from './Bot'
 import { useEffect, useState } from 'react'
 import type { Limit, Usage as U } from '@shared/types'

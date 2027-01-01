@@ -7,7 +7,7 @@ import { fold } from '@shared/canvas'
 import type { Img } from './browse'
 import { getSettings } from './settings'
 import { RUNS } from './files'
-// Bilgisayardaki başka programları fareye ve klavyeye dokunmadan kullanma (Windows, isteğe bağlı). İşi masa.exe yapar (araclar/masa.cs); burası neye izin verileceğine bakar.
+// Bilgisayardaki başka programları fareye ve klavyeye dokunmadan kullanma (Windows, isteğe bağlı). İşi desktop.exe yapar (tools/desktop.cs); burası neye izin verileceğine bakar.
 interface Doer { path: string; perm: Permission; all?: boolean; off?: AbortSignal }
 export interface Win { pencere: string; baslik: string; exe: string; uygulama: string; sinif: string; kucuk: boolean; onde: boolean; yonetici: boolean }
 type Args = Record<string, any>
@@ -23,14 +23,14 @@ const at = (w: Pick<Doer, 'path'>) => {
   if (!since.has(w)) since.set(w, shifts.length)
   let p = w.path; for (const s of shifts.slice(since.get(w))) if (under(p, s.from)) { if (s.to === undefined) return ''; p = s.to + p.slice(s.from.length) } return p
 }
-/** Sohbetin masa.exe'deki numarası ve pencere başına en son gördüğü liste. Ad değişince taşınır, silinince düşer. */
+/** Sohbetin desktop.exe'deki numarası ve pencere başına en son gördüğü liste. Ad değişince taşınır, silinince düşer. */
 const owners = new Map<string, { no: number; lists: Map<string, number> }>(); let born = 0
 const owner = (path: string) => { let o = owners.get(path); if (!o) owners.set(path, (o = { no: ++born, lists: new Map() })); return o }
 
 // --- yardımcı program
 let proc: ChildProcess | null = null, seq = 0, idle: ReturnType<typeof setTimeout> | undefined
 const back = new Map<number, { p: ChildProcess; w?: Pick<Doer, 'path'>; ok(v: any): void; no(e: Error): void; t: ReturnType<typeof setTimeout> }>()
-const file = () => join(__dirname, '../../resources/masa.exe').replace('app.asar' + '\\', 'app.asar.unpacked\\')
+const file = () => join(__dirname, '../../resources/desktop.exe').replace('app.asar' + '\\', 'app.asar.unpacked\\')
 /** Süreç düşünce yalnız onda bekleyen işler biter; yerine açılan yenisine dokunulmaz. */
 const fall = (p: ChildProcess, why: string) => { if (proc === p) proc = null; for (const [k, b] of back) if (b.p === p) { back.delete(k); clearTimeout(b.t); b.no(new Error(why)) } }
 const start = () => {
@@ -112,7 +112,7 @@ export const paper = (p: string) => {
   const f = realpathSync(p); if (/^[\\/]{2}/.test(f)) throw new Error('Ağdaki dosyalar açılmaz'); if (!statSync(f).isDirectory() && (RUNS.test(f) || !extname(f))) throw new Error('Bu tür dosya açılınca çalışır; güvenlik için başlatılmaz'); return f
 }
 const plan = new WeakMap<Args, { ad: string; kimlik: string }>()
-/** İzin kapısında görülen program ve öğe. İşten hemen önce masa.exe aynısı mı diye bakar; değiştiyse hiçbir şey yapmaz. */
+/** İzin kapısında görülen program ve öğe. İşten hemen önce desktop.exe aynısı mı diye bakar; değiştiyse hiçbir şey yapmaz. */
 const saw = new WeakMap<Args, { exe: string; ad?: string; tur?: string; kimlik?: string }>()
 const aimed = (a: Args): Args => { const gor = saw.get(a); if (!gor) throw new Error('Bu iş izin kapısından geçmedi'); return { ...a, pencere: String(a.pencere), gor } }
 let hold: { w: Doer; at: number } | null = null

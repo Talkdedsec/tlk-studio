@@ -5,8 +5,9 @@ import { createHash } from 'crypto'
 import { app, shell } from 'electron'
 import type { FileRow } from '@shared/types'
 import { fold, isPicture } from '@shared/canvas'
-import { EN } from '@shared/dil'
+import { EN } from '@shared/lang'
 import { isRemote, place } from './place'
+import { tool } from './which'
 import * as far from './far'
 import { HEAVY, SECRET, SHOWN, root } from './vault'
 import { getSettings } from './settings'
@@ -74,7 +75,7 @@ export const find = async (of: string, raw: string) => {
   const r = await away(of); if (r) { const [x] = await far.real(r, [m[1]]); return x ? { path: x, line: +(m[2] ?? m[3] ?? 0) || undefined } : null }
   try { const { b, f } = await at(of, m[1]); return existsSync(f) && statSync(f).isFile() ? { path: rel(b, f), line: +(m[2] ?? m[3] ?? 0) || undefined } : null } catch { return null }
 }
-const git = async (cwd: string, args: string[]) => { const safe = await safeEnv(cwd); return new Promise<string>((ok) => execFile('git', ['-c', 'core.quotepath=false', ...args], { cwd, timeout: 15000, maxBuffer: 32e6, windowsHide: true, env: { ...process.env, ...safe } }, (_e, o) => ok(o))) }
+const git = async (cwd: string, args: string[]) => { const safe = await safeEnv(cwd); return new Promise<string>((ok) => execFile(tool('git'), ['-c', 'core.quotepath=false', ...args], { cwd, timeout: 15000, maxBuffer: 32e6, windowsHide: true, env: { ...process.env, ...safe } }, (_e, o) => ok(o))) }
 export const changes = async (of: string) => { const r = await away(of); return (r ? await far.status(r) : await git(await baseOf(of), ['status', '--porcelain', '--no-renames', '-z', '-uall', '--', '.'])).split('\0').filter(Boolean).map((l) => ({ state: l.slice(0, 2).trim(), full: l.slice(3) })).filter((x) => !x.full.split('/').some((q) => SECRET.test(q))).slice(0, 500).map((x) => ({ state: x.state, path: x.full })) }
 export const diff = async (of: string, p: string) => {
   const r = await away(of); if (r) { if (p.startsWith('/') || p.split('/').some((x) => x === '..' || SECRET.test(x))) return ''; const t = await far.diff(r, p); return t.includes('\0') ? 'Metin olmayan yeni dosya' : t }

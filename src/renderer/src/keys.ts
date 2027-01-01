@@ -22,7 +22,7 @@ export const ACTS: Record<string, Act> = {
   tab: { label: 'Yeni sekmede sohbet', key: 'ctrl+t', run: () => fresh(true) },
   note: { label: 'Yeni not', key: 'ctrl+alt+n', run: () => void make(dirOfActive(), 'md').then((p) => p && openTab(p)) },
   canvas: { label: 'Yeni tuval', key: 'ctrl+alt+t', run: () => void make(dirOfActive(), 'canvas').then((p) => p && openTab(p)) },
-  term: { label: 'Terminali göster', key: 'ctrl+shift+"', always: true, run: () => dock('term') },
+  term: { label: 'Terminali göster', key: 'ctrl+shift+l', always: true, run: () => dock('term') },
   web: { label: 'Tarayıcıyı göster', key: 'ctrl+shift+u', always: true, run: () => dock('web') },
   theme: { label: 'Koyu ya da açık tema', key: 'ctrl+alt+k', run: () => void patchSettings({ theme: document.documentElement.dataset.theme === 'light' ? 'dark' : 'light' }) },
   reopen: { label: 'Kapanan sekmeyi aç', key: 'ctrl+shift+t', run: reopen },

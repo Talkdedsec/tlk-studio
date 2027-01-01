@@ -1,5 +1,5 @@
 import { ctl } from './os'
-import { pct } from '@shared/dil'
+import { pct } from '@shared/lang'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Circle, Eraser, ImageDown, Minus, MousePointer2, Pencil, Redo2, Box, Trash2, Type, Undo2 } from './icons'
 import { baseOf, dirOf, id, mergeRows } from '@shared/canvas'

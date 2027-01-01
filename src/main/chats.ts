@@ -39,7 +39,7 @@ const onHalt: Halt[] = []
 export const whenHalted = (f: Halt) => { onHalt.push(f) }
 
 export const newDoc = (p: Partial<ChatDoc> = {}): ChatDoc => { const s = getSettings(), provider = p.provider ?? s.provider; return { v: 1, provider, model: s.models[provider], permission: s.permission, sessions: {}, messages: [], ...p } }
-const parse = (raw: string): ChatDoc => { const d = JSON.parse(raw || '{}'); const x = newDoc(d); x.messages = Array.isArray(d.messages) ? d.messages : []; x.sessions ??= {}; if (!known(x.provider)) x.provider = getSettings().provider; if (!(Number.isInteger(x.level) && x.level! > 0)) delete x.level; if (!['full', 'auto', 'edits', 'ask', 'read'].includes(x.permission)) x.permission = 'ask'; return x }
+const parse = (raw: string): ChatDoc => { const d = JSON.parse(raw || '{}'); const x = newDoc(d); x.messages = Array.isArray(d.messages) ? d.messages : []; x.sessions ??= {}; if (x.copy && !copies.ours(x.copy)) { x.cwd = typeof x.copy.cwd === 'string' ? x.copy.cwd : undefined; delete x.copy } if (!known(x.provider)) x.provider = getSettings().provider; if (!(Number.isInteger(x.level) && x.level! > 0)) delete x.level; if (!['full', 'auto', 'edits', 'ask', 'read'].includes(x.permission)) x.permission = 'ask'; return x }
 
 const where = (path: string, d: ChatDoc) => d.cwd ?? (d.role === 'yardimci' ? helperDir() : vault.workdir(path))
 /** Dosyanın çalıştığı klasör: sohbetse kendi klasörü, değilse üstündeki bağlı klasör. */

@@ -1,7 +1,7 @@
 import { ctl } from './os'
 import { Body } from './Cards'
 import { Code } from './Code'
-import { remarkMark } from './renk'
+import { remarkMark } from './highlight'
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
