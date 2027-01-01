@@ -18,8 +18,10 @@ const go = async () => {
   const until = async (what, s, ms = 30000) => { for (const e = Date.now() + ms; Date.now() < e; await wait(300)) if (await ev(s).catch(() => 0)) return console.log('tamam:', what); throw new Error(what) }
   await until('ekran geldi', `document.querySelectorAll('button').length > 3 && document.body.innerText.length > 60`)
   const p = await ev(`api.vault.create('', 'Deneme', '.term', '{}')`); if (!existsSync(join(kasa, p))) throw new Error('dosya yazılmadı'); console.log('tamam: dosya yazıldı')
-  await ev(`(window.cikti = '', api.on((e) => { if (e.type === 'term') cikti += e.data }), api.term.open(${JSON.stringify(p)}, ${JSON.stringify(p)}, 80, 24), 1)`); await wait(2500)
-  await ev(`(api.term.write(${JSON.stringify(p)}, 'echo tlk-$((40+2))\\r'), 1)`); await until('terminal çalıştı', `cikti.includes('tlk-42')`)
+  await ev(`(window.cikti = '', api.on((e) => { if (e.type === 'term') cikti += e.data }), api.term.open(${JSON.stringify(p)}, ${JSON.stringify(p)}, 80, 24), 1)`)
+  // Kabuk istemini yazmadan gönderilen komut kaybolabilir; GitHub'ın Windows'unda ilk açılış uzun sürer.
+  await until('terminal hazır', `/(PS .*>|[$#%]) *$/.test(cikti.replace(/\\x1b\\][^\\x07]*\\x07|\\x1b\\[[0-9;?]*[a-zA-Z]/g, '').trimEnd())`, 90000).catch(async (e) => { throw new Error(`${e.message}: ${J(await ev('cikti.slice(-400)'))}`) })
+  await ev(`(api.term.write(${JSON.stringify(p)}, 'echo tlk-$((40+2))\\r'), 1)`); await until('terminal çalıştı', `cikti.includes('tlk-42')`).catch(async (e) => { throw new Error(`${e.message}: ${J(await ev('cikti.slice(-400)'))}`) })
   // Gruplar ayrı denenir: biri takılsa da ötekilerin sonucu görülür.
   const bad = [], part = async (name, f) => { try { await f(); console.log('GEÇTİ:', name) } catch (e) { bad.push(name); console.log('KALDI:', name, '-', e.message) } }
   const must = (what, ok, more = '') => { if (!ok) throw new Error(`${what} ${typeof more === 'string' ? more : J(more)}`.slice(0, 600)); console.log('tamam:', what) }

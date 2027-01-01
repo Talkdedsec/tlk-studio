@@ -16,7 +16,8 @@ const ctl = await import('../src/main/control'), srv = await import('../src/main
 afterAll(() => { ctl.close(); try { rmSync(base, { recursive: true, force: true }) } catch { /* Windows kilidi */ } })
 /** Linux'ta büyük ve küçük harf ayrı dosyadır. */
 const CASE = process.platform === 'linux'
-const beat = (n = 40) => new Promise((r) => setTimeout(r, n))
+/** GitHub’ın makineleri yavaştır; orada beklemeler uzar. Araya girmek için konan kısa beklemeler aynı kalır. */
+const beat = (n = 40) => new Promise((r) => setTimeout(r, process.env.CI && n >= 40 ? n * 4 : n))
 const finish = async (p: string, text: string) => { for (const t = Date.now(); !(c.busy(p) && ends.has(p)) && Date.now() - t < 4000;) await beat(20); ends.get(p)!({ t: 'text', text }); ends.get(p)!({ t: 'done' }); await beat() }
 const chat = (n: string, o = {}) => v.create('', n, '.chat', JSON.stringify(c.newDoc(o)))
 
