@@ -13,9 +13,6 @@ A free workspace for people who work with more than one AI agent at a time. For 
 
 </div>
 
-> [!NOTE]
-> The first release and the website are not published yet, so the Download, Website and Guide links do not open for now. Until then, [build it yourself](#build-it-yourself).
-
 ## Why TLK Studio
 
 - **See every agent at once.** Each chat is a card. Put them next to your notes, web pages, terminals and sketches, and zoom out to see the whole project.

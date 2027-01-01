@@ -13,9 +13,6 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 
 </div>
 
-> [!NOTE]
-> İlk sürüm ve site henüz yayında değil; İndir, Site ve Kılavuz bağlantıları şimdilik açılmaz. O zamana kadar [kaynaktan derleyebilirsin](#kaynaktan-derleme).
-
 ## Neden TLK Studio
 
 - **Hepsini bir arada gör.** Her sohbet bir karttır. Notlarının, web sayfalarının, terminallerinin ve çizimlerinin yanına koy; uzaklaşınca bütün projeyi gör.
