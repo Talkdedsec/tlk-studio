@@ -1,10 +1,10 @@
 import { LANG } from './lang'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, Notification, powerSaveBlocker, protocol, Tray, Menu, webContents, net, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, Notification, powerSaveBlocker, protocol, Tray, Menu, globalShortcut, webContents, net, session, shell, type IpcMainInvokeEvent } from 'electron'
 import { appendFileSync, copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs'
 import { basename, extname, join } from 'path'
 import { fileURLToPath, pathToFileURL } from 'url'
 import { baseOf, id as newId, isPicture, titleFor } from '@shared/canvas'
-import type { AppEvent, Custom, Provider, Server, Settings, Device } from '@shared/types'
+import type { AppEvent, Custom, Provider, Server, Settings, Device, QuickJob } from '@shared/types'
 import { emit, onLocal } from './bus'
 import { getSettings, setSettings } from './settings'
 import { models, fullRun, providers, setup } from './agents'
@@ -43,7 +43,7 @@ import * as usage from './usage'
 import * as voice from './voice'
 import { limits } from './limits'
 import { alive } from './agents/base'
-import { exportAll, importAll } from './workspace'
+import * as workspace from './workspace'
 import { isRemote, place } from './place'
 import * as far from './far'
 
@@ -95,7 +95,7 @@ const createWindow = (path?: string) => {
   // Deneme betikleri pencereyi ekran dışında, öne geçirmeden açar.
   w.once('ready-to-show', () => { if (!process.env.ATOLYE_GIZLI) { if (last?.max) w.maximize(); return w.show() } w.setSkipTaskbar(true); w.setPosition(-9000, 0); w.showInactive() })
   if (!path) { w.on('close', () => { if (!process.env.ATOLYE_GIZLI) try { writeFileSync(placeFile(), JSON.stringify({ ...w.getNormalBounds(), max: w.isMaximized() })) } catch { /* yer yoksa sonraki açılış ortadan */ } }); w.on('focus', () => { fresh_ = 0; void dot() }) }
-  w.on('closed', () => { wins.delete(w); if (win === w) { win = null; for (const o of [...wins]) o.close() } })
+  w.on('closed', () => { wins.delete(w); if (win === w) { win = null; for (const o of [...wins]) o.close(); const q = quick; if (q) setTimeout(() => { if (!q.isDestroyed()) q.destroy() }, 3000) } })
   w.webContents.setWindowOpenHandler(({ url }) => { void openExternal(url); return { action: 'deny' } })
   w.webContents.on('will-navigate', (e, url) => { if (url !== w.webContents.getURL()) { e.preventDefault(); void openExternal(url) } })
   w.webContents.on('will-attach-webview', (e, prefs, params) => {
@@ -103,6 +103,17 @@ const createWindow = (path?: string) => {
     if (!web(params.src) && params.src !== 'about:blank') e.preventDefault()
   })
   w.webContents.on('did-attach-webview', (_e, wc) => {
+    // Sayfanın içinde sağ tık: gezinme, bağlantı ve kopyalama.
+    wc.on('context-menu', (_x, p) => {
+      const nav = wc.navigationHistory, link = web(p.linkURL) ? p.linkURL : '', line = { type: 'separator' as const }
+      Menu.buildFromTemplate([
+        ...(link ? [{ label: 'Bağlantıyı tarayıcında aç', click: () => void openExternal(link) }, { label: 'Bağlantıyı kopyala', click: () => clipboard.writeText(link) }, line] : []),
+        ...(p.isEditable ? [{ label: 'Kes', enabled: p.editFlags.canCut, click: () => wc.cut() }] : []), ...(p.isEditable || p.selectionText.trim() ? [{ label: 'Kopyala', enabled: p.editFlags.canCopy, click: () => wc.copy() }] : []), ...(p.isEditable ? [{ label: 'Yapıştır', enabled: p.editFlags.canPaste, click: () => wc.paste() }, line] : []),
+        ...(p.mediaType === 'image' ? [{ label: 'Resmi kopyala', click: () => wc.copyImageAt(p.x, p.y) }, line] : []),
+        { label: 'Geri', enabled: nav.canGoBack(), click: () => nav.goBack() }, { label: 'İleri', enabled: nav.canGoForward(), click: () => nav.goForward() }, { label: 'Yenile', click: () => wc.reload() }, line,
+        { label: 'Sayfayı tarayıcında aç', enabled: web(wc.getURL()), click: () => void openExternal(wc.getURL()) }, { label: 'Adresi kopyala', click: () => clipboard.writeText(wc.getURL()) }
+      ]).popup({ window: w })
+    })
     // Ajanın sayfası yeni pencere isterse kullanıcının tarayıcısı açılmaz, aynı sayfada sürer.
     wc.setWindowOpenHandler(({ url }) => { if (browse.owns(wc.id)) { if (web(url)) void wc.loadURL(url).catch(() => {}) } else void openExternal(url); return { action: 'deny' } })
     wc.on('will-navigate', (e, url) => { if (!web(url)) e.preventDefault() })
@@ -130,6 +141,35 @@ const createWindow = (path?: string) => {
   const hash = path ? '#' + encodeURIComponent(path) : ''
   if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(process.env.ELECTRON_RENDERER_URL + hash); else void w.loadFile(join(here, '../renderer/index.html'), { hash: hash.slice(1) })
 }
+
+/** Her yerden kısayolla açılan küçük Yardımcı penceresi. İlk basışta kurulur, sonra gizlenip gösterilir. */
+let quick: BrowserWindow | null = null
+const quickOpen = () => {
+  if (!win || win.isDestroyed()) return
+  const at = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, put = (w: BrowserWindow) => { if (process.env.ATOLYE_GIZLI) { w.setPosition(-9000, 0); return w.showInactive() } const b = w.getBounds(); w.setPosition(Math.round(at.x + at.width - b.width - 20), Math.round(at.y + at.height - b.height - 20)); w.show(); w.focus() }
+  if (quick && !quick.isDestroyed()) return quick.isVisible() && quick.isFocused() ? quick.hide() : put(quick)
+  const w = new BrowserWindow({ width: 440, height: 620, minWidth: 340, minHeight: 320, show: false, frame: false, alwaysOnTop: true, skipTaskbar: true, maximizable: false, fullscreenable: false, title: 'TLK Studio', backgroundColor: nativeTheme.shouldUseDarkColors ? '#161616' : '#f4f4f2', icon: join(here, '../../resources/icon.png'), webPreferences: { preload: join(here, '../preload/index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, additionalArguments: [`--tlk-dil=${LANG}`] } })
+  quick = w; wins.add(w); w.on('closed', () => { wins.delete(w); if (quick === w) quick = null })
+  w.once('ready-to-show', () => put(w))
+  // Ekranı çökerse boş pencere kalmaz; sonraki basışta yeniden kurulur.
+  w.webContents.on('render-process-gone', (_e, d) => { if (d.reason === 'clean-exit' || w.isDestroyed()) return; note(`küçük pencere ${d.reason} ${d.exitCode}`); w.destroy() })
+  w.webContents.setWindowOpenHandler(({ url }) => { void openExternal(url); return { action: 'deny' } }); w.webContents.on('will-navigate', (e, url) => { if (url !== w.webContents.getURL()) { e.preventDefault(); void openExternal(url) } })
+  if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(process.env.ELECTRON_RENDERER_URL + '#yardimci:'); else void w.loadFile(join(here, '../renderer/index.html'), { hash: 'yardimci:' })
+}
+/** Küçük pencereden gelen iş ana pencereye verilmeden önce denetlenir; tanınmayan alan geçmez. */
+const jobOf = (j: any): QuickJob => {
+  const path = (p: unknown) => { if (typeof p !== 'string' || !p) throw new Error('Yol gerekli'); vault.abs(p); return p }
+  if (j?.is === 'sekme') { const term = String(j.path).startsWith('sohbet:'), p = path(term ? j.path.slice(7) : j.path); return { is: 'sekme', path: term ? 'sohbet:' + p : p, right: !!j.right, ...(typeof j.text === 'string' && j.text ? { text: j.text.slice(0, 2e5) } : {}) } }
+  if (j?.is === 'goster' || j?.is === 'gecmis' || j?.is === 'gonder') return { is: j.is, path: path(j.path) }
+  if (j?.is === 'dosya' && typeof j.path === 'string') return { is: 'dosya', of: path(j.of), path: j.path.slice(0, 2000), ...(Number.isInteger(j.line) && j.line > 0 ? { line: j.line } : {}) }
+  if (j?.is === 'ayar' && /^[a-z]{1,20}$/.test(j.page)) return { is: 'ayar', page: j.page }
+  if (j?.is === 'kur' && /^[\w-]{1,80}$/.test(j.id)) return { is: 'kur', id: j.id }
+  throw new Error('Bu iş ana pencereye verilemedi')
+}
+export const QUICK = 'Control+Alt+Space'
+/** Kısayolu başka program almışsa ayarlarda söylenir. */
+let quickOk = true
+const quickKey = () => { globalShortcut.unregisterAll(); const k = getSettings().quickKey ?? QUICK; quickOk = k === 'off' || !!process.env.ATOLYE_GIZLI; if (!quickOk) try { quickOk = globalShortcut.register(k, quickOpen) } catch { quickOk = false } }
 
 let quitting = false
 /** Donan ekran yenilendi: modlar bir kez kapalı açılır. */
@@ -218,14 +258,15 @@ const wire = () => {
   handle('vault.savePicture', vault.savePicture)
   handle('vault.importFile', (d: string, f: string) => { if (!isPicture(f) || !statSync(f).isFile()) throw new Error('Yalnızca resim eklenebilir'); const p = vault.free(d, basename(f, extname(f)), extname(f).toLowerCase()); copyFileSync(f, vault.abs(p)); return p })
   handle('vault.pickFolder', () => pickFolder('Klasör seç'))
-  handle('vault.pickVault', async () => { const t = await pickFolder('Kasa klasörünü seç'); if (!t) return null; if (chats.working().length) throw new Error('Önce çalışan yapay zekâları durdur'); try { mkdirSync(join(t, '.atolye', 'trash'), { recursive: true }); readdirSync(t) } catch { throw new Error('Bu klasör kullanılamıyor: yazma izni yok. Başka bir klasör seç.') } chats.closeAll(); setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {}, cards: [] }); app.relaunch(); quitting = true; app.quit(); return t })
+  handle('vault.pickVault', async () => { const t = await pickFolder('Kasa klasörünü seç'); if (!t) return null; if (chats.working().length) throw new Error('Önce çalışan yapay zekâları durdur'); if (workspace.state()) throw new Error('Önce süren aktarımın bitmesini bekle'); try { mkdirSync(join(t, '.atolye', 'trash'), { recursive: true }); readdirSync(t) } catch { throw new Error('Bu klasör kullanılamıyor: yazma izni yok. Başka bir klasör seç.') } chats.closeAll(); setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {}, cards: [] }); app.relaunch(); quitting = true; app.quit(); return t })
   handle('vault.pickWallpaper', async () => {
     const f = (await dialog.showOpenDialog(win!, { title: 'Arka plan seç', properties: ['openFile'], filters: [{ name: 'Resim veya video', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'webm'] }] })).filePaths[0]
     if (!f) return null
     const d = join(app.getPath('userData'), 'wallpapers'); mkdirSync(d, { recursive: true })
     const n = newId() + extname(f).toLowerCase(); copyFileSync(f, join(d, n)); return n
   })
-  handle('vault.reveal', vault.reveal)
+  handle('vault.reveal', vault.reveal); handle('vault.abs', (p: string) => vault.abs(p))
+  handle('vault.launch', async (p: string) => { const f = vault.abs(p); if (files_.RUNS.test(f)) { vault.reveal(p); throw new Error('Bu tür dosya açılınca çalışır. Güvenlik için başlatılmadı, klasörde gösterildi.') } const e = await shell.openPath(f); if (e) throw new Error(e) })
   handle('vault.search', vault.search)
   handle('chat.open', chats.view)
   handle('chat.older', chats.older)
@@ -255,7 +296,7 @@ const wire = () => {
   handle('chat.unlater', chats.unlater)
   handle('agents.providers', async () => { if (providers().some((p) => !p.found)) await freshPath(); return providers() })
   handle('agents.models', (p: Provider) => models(p))
-  handle('term.open', async (i: string, of: string, c: number, r: number) => (i.startsWith('sohbet:') ? resume(i, c, r) : i.startsWith('giris:') ? terms.open(i, app.getPath('home'), c, r, fullRun(accounts.login(i.slice(6)))) : i.startsWith('kur:') ? terms.open(i, app.getPath('home'), c, r, setup(i.slice(4), accounts.login('ana-' + i.slice(4)).run)) : terms.open(i, vault.workdir(of), c, r, i.endsWith('.term') ? begin(i, of) : {})))
+  handle('term.open', async (i: string, of: string, c: number, r: number) => (i.startsWith('sohbet:') ? resume(i, c, r) : i.startsWith('giris:') ? terms.open(i, app.getPath('home'), c, r, fullRun(accounts.login(i.slice(6)))) : i.startsWith('kur:') ? terms.open(i, app.getPath('home'), c, r, setup(i.slice(4), accounts.login('ana-' + i.slice(4)).run)) : terms.open(i, i.endsWith('.term') ? vault.termDir(of, await vault.read(i).then((t) => JSON.parse(t).dir, () => undefined).catch(() => undefined)) : vault.workdir(of), c, r, i.endsWith('.term') ? begin(i, of) : {})))
   handle('term.start', async (p: string, cmd: string) => { if (!p.endsWith('.term')) throw new Error('Terminal kartı değil'); let d = {}; try { d = JSON.parse(await vault.read(p)) } catch { /* boş dosya */ } if (cmd.trim()) steps.trust(OPEN + vault.workdir(p), cmd.trim()); vault.writeNow(p, JSON.stringify({ ...d, v: 1, start: cmd.trim() || undefined })) })
   handle('accounts.add', async (p: Provider, n: string) => { const a = accounts.add(p, n); emit({ type: 'settings', settings: getSettings() }); return a })
   const binFor = (p: Provider) => (['claude', 'codex', 'gemini'].includes(p) ? which(p) : undefined)
@@ -308,6 +349,7 @@ const wire = () => {
   handle('remote.get', remote.state)
   handle('remote.toggle', remote.toggle)
   handle('remote.renew', remote.renew); handle('remote.unpair', remote.unpair)
+  handle('quick', (a: string, j?: unknown) => { if (a === 'state') return quickOk; if (a === 'open') { quickOpen(); return quickOk } const job = a === 'main' && j ? jobOf(j) : null; quick?.hide(); if (a === 'main') show(); if (job) win?.webContents.send('event', { type: 'is', job } satisfies AppEvent); return quickOk })
   handle('openWindow', (p: string) => { if (!/^https?:/.test(p) && !p.startsWith('eklenti:') && p !== 'gun:') vault.abs(p); createWindow(p) })
   handle('restart', () => { if (chats.working().length) throw new Error('Önce çalışan yapay zekâları durdur'); app.relaunch(); app.quit() })
   handle('voice.state', voice.state); handle('voice.install', voice.install); handle('voice.cancel', voice.cancel); handle('voice.remove', voice.remove); handle('voice.warm', async () => { await voice.warm() }); handle('voice.hear', voice.hear)
@@ -322,7 +364,7 @@ const wire = () => {
   handle('flow.settle', flows.settle)
   handle('flow.allowed', steps.list)
   handle('openExternal', openExternal)
-  for (const [k, f] of Object.entries({ list: files_.list, read: files_.read, write: files_.write, find: files_.find, changes: files_.changes, diff: files_.diff, editor: files_.editor, match: files_.match, pictures: files_.pictures })) handle('files.' + k, f as (...a: any[]) => unknown)
+  for (const [k, f] of Object.entries({ list: files_.list, read: files_.read, write: files_.write, find: files_.find, changes: files_.changes, diff: files_.diff, editor: files_.editor, match: files_.match, pictures: files_.pictures, info: files_.info, where: files_.where, show: files_.show, launch: files_.launch, make: files_.make, rename: files_.rename, move: files_.move, twin: files_.twin, trash: files_.trash, bring: files_.bring })) handle('files.' + k, f as (...a: any[]) => unknown)
   handle('skills.list', skills.list); handle('skills.sources', skills.sources); handle('skills.read', skills.read); handle('skills.save', skills.save); handle('skills.remove', skills.remove)
   handle('skills.toggle', told((d: string, on: boolean) => { if (on && !skills.sources().some((s) => s.id === d)) throw new Error('Klasör bulunamadı'); const l = (getSettings().skills ?? []).filter((x) => x !== d); setSettings({ skills: on ? [...l, d] : l }) }))
   handle('skills.import', async () => skills.bringIn((await dialog.showOpenDialog(win!, { title: 'Beceri dosyalarını seç', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Beceri', extensions: ['md'] }] })).filePaths))
@@ -354,8 +396,8 @@ const wire = () => {
   handle('card.get', vault.cardGet); handle('card.set', vault.cardSet); handle('card.emit', flows.emitFrom); handle('card.fresh', fresh.info); handle('card.allow', fresh.allow); handle('card.forbid', fresh.forbid); handle('card.refresh', fresh.refresh); fresh.watch()
   handle('card.ask', async (p: string, t: string) => { await vault.read(p); if (!p.endsWith('.html')) throw new Error('Yol .html ile bitmeli'); if (!(getSettings().cards ?? []).includes(p)) throw new Error('İzin verilmedi'); return chats.answer(p, baseOf(p), t) })
   handle('card.send', async (p: string, t: string) => { const h = await chats.helper(); void chats.send(h, `[${baseOf(p)} kartından] ${t}`); return h })
-  handle('workspace.export', async () => { const f = (await dialog.showSaveDialog(win!, { title: 'Çalışma alanını kaydet', defaultPath: `TLK-Studio-${new Date().toISOString().slice(0, 10)}.tlkstudio`, filters: [{ name: 'TLK Studio çalışma alanı', extensions: ['tlkstudio'] }] })).filePath; if (!f) return null; await exportAll(f); return f })
-  handle('workspace.import', async () => { const f = (await dialog.showOpenDialog(win!, { title: 'Çalışma alanı seç', properties: ['openFile'], filters: [{ name: 'TLK Studio çalışma alanı', extensions: ['tlkstudio', 'atolye'] }] })).filePaths[0]; return f ? importAll(f) : null })
+  handle('workspace.export', async () => { const f = (await dialog.showSaveDialog(win!, { title: 'Çalışma alanını kaydet', defaultPath: `TLK-Studio-${new Date().toISOString().slice(0, 10)}.tlkstudio`, filters: [{ name: 'TLK Studio çalışma alanı', extensions: ['tlkstudio'] }] })).filePath; if (!f) return null; await workspace.exportAll(f); return f })
+  handle('workspace.import', async () => { const f = (await dialog.showOpenDialog(win!, { title: 'Çalışma alanı seç', properties: ['openFile'], filters: [{ name: 'TLK Studio çalışma alanı', extensions: ['tlkstudio', 'atolye'] }] })).filePaths[0]; return f ? workspace.importAll(f) : null }); handle('workspace.state', workspace.state); handle('workspace.cancel', workspace.cancel)
   handle('copy', (t: string) => clipboard.writeText(String(t))); handle('copied', () => clipboard.readText())
   ipcMain.handle('picture', async (e, b: Electron.Rectangle, name: string) => {
     if (!isOurs(e.senderFrame)) throw new Error('İzin yok')
@@ -375,7 +417,7 @@ const wire = () => {
   })
   /** Yalnız düğmeye basınca ya da kullanıcı açtıysa günde bir sorar; bilgisayar hakkında bilgi göndermez. */
   handle('update.check', update.check); handle('update.install', update.install); handle('update.cancel', update.cancel)
-  handle('board.add', board.add); handle('board.edit', board.edit); handle('board.move', board.move); handle('board.remove', board.remove); handle('board.copies', board.copies)
+  handle('board.add', board.add); handle('board.edit', board.edit); handle('board.move', board.move); handle('board.remove', board.remove); handle('board.restore', board.restore); handle('board.copies', board.copies)
   handle('board.start', (p: string, i: string, w?: Provider) => board.start(p, i, w))
   handle('race.check', race.check); handle('race.start', race.start); handle('race.stop', race.stop); handle('race.pick', race.pick)
   handle('github.issues', github.issues); handle('github.preview', github.preview); handle('github.send', github.send)
@@ -388,9 +430,12 @@ const wire = () => {
 /** Açılış, tepsi ve uyanık kalma ayarlarını uygular. */
 let tray: Tray | null = null, block = -1
 const awake = () => { const a = getSettings().awake ?? 'off', on = a === 'on' || (a === 'work' && chats.working().length > 0); if (on && block < 0) block = powerSaveBlocker.start('prevent-app-suspension'); if (!on && block >= 0) { powerSaveBlocker.stop(block); block = -1 } }
-const show = () => { if (!win) return createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus() }
+/** Ana pencereyi odağı almadan görünür yapar; zaten görünüyorsa dokunmaz. */
+const peek = () => { if (!win || win.isDestroyed() || (win.isVisible() && !win.isMinimized())) return; const max = win.isMaximized(); win.showInactive(); if (process.env.ATOLYE_GIZLI) return; if (win.isMinimized()) win.restore(); if (max && !win.isMaximized()) win.maximize() }
+const show = () => { if (!win) return createWindow(); if (process.env.ATOLYE_GIZLI) return peek(); if (win.isMinimized()) win.restore(); win.show(); win.focus() }
 const apply = (p: Partial<Settings>) => {
-  if ('webIn' in p || 'webMine' in p || 'studio' in p) { chats.renew(); if (p.webMine === false) browse.hangUp() }
+  if ('quickKey' in p) quickKey()
+  if ('webIn' in p || 'webMine' in p || 'studio' in p || 'pc' in p) { chats.renew(); if (p.webMine === false) browse.hangUp() }
   if ('autostart' in p && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!p.autostart })
   if ('tray' in p) { if (p.tray && !tray) { tray = new Tray(trayIcon()); tray.setToolTip('TLK Studio'); tray.on('click', show); tray.setContextMenu(Menu.buildFromTemplate([{ label: 'TLK Studio’yu göster', click: show }, { label: 'Çıkış', click: () => { quitting = false; leave = true; win?.close() } }])) } else if (!p.tray) { tray?.destroy(); tray = null } }
   if ('awake' in p) awake()
@@ -400,6 +445,8 @@ const seen = new Set<string>(), ran = new Set<string>()
 /** Windows bildirimi. Gizli denemede kullanıcının ekranına bir şey düşmez. */
 const tell = (title: string, body: string, path: string, silent: boolean) => { if (process.env.ATOLYE_GIZLI) return; const n = new Notification({ title, body, silent, icon: join(here, '../../resources/icon.png') }); n.on('click', () => { show(); emit({ type: 'goto', path }) }); n.show() }
 const waits = () => onLocal((e) => {
+  // Yapay zekâ ekranda bir şey açtıysa pencere tepside ya da küçültülmüş kalmaz. Kapatma işleri pencereyi getirmez.
+  if ((e.type === 'ekran' && !['sekme_kapat', 'tek_ekran'].includes(e.is) && e.what !== 'kapat') || (e.type === 'goto' && !e.near)) peek()
   if (e.type === 'flow' || (e.type === 'chat' && e.patch.meta?.status)) void dot(e.type === 'chat' && e.patch.meta?.status === 'done')
   if (e.type === 'flow') { const k = e.state.key, was = ran.has(k); if (e.state.running) ran.add(k); else if (was && !e.state.pending.length && !e.state.paused) { ran.delete(k); if (!BrowserWindow.getFocusedWindow() && getSettings().notify && getSettings().events?.flow !== false && e.state.log[0]?.text !== 'Durduruldu') { tell('Akış bitti', baseOf(e.state.canvas), e.state.canvas, true) } } }
   if (e.type === 'chat' && e.patch.meta?.status) awake()
@@ -448,12 +495,12 @@ if (only) {
       if (r === 1) { const t = dialog.showOpenDialogSync({ title: 'Kasa klasörünü seç', properties: ['openDirectory', 'createDirectory'] })?.[0]; if (t) setSettings({ vault: t, tabs: [], active: undefined, split: undefined, views: {}, cards: [] }) }
     }
     if (granted.first()) await adopt()
-    files(); wire(); waits(); notices(); createWindow(); remote.boot(); apply(getSettings()); control.setApplied((p) => apply(p)); await control.boot()
+    files(); wire(); waits(); notices(); createWindow(); remote.boot(); apply(getSettings()); quickKey(); control.setApplied((p) => apply(p)); await control.boot()
     await chats.list(); if (!usage.seeded()) usage.seed(await chats.docs()); setInterval(chats.trim, 30000); setInterval(() => usage.sample(), 1000); setInterval(() => browse.tidy(chats.working()), 60000); chats.tick(); setInterval(() => chats.tick(), 5000); flows.restore(); board.boot(); update.tidy(); void dot(); void flows.tick(); setInterval(() => void flows.tick().catch((e) => console.error('akış zamanı', e)), 20000)
   }).catch((e) => { dialog.showErrorBox('TLK Studio açılamadı', String(e?.message ?? e)); app.exit(1) })
   app.on('activate', () => { if (win) show() })
   app.on('window-all-closed', () => app.quit())
   app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && d.reason !== 'killed') note(`${d.type} ${d.reason} ${d.exitCode}`) })
   app.on('before-quit', () => { quitting = true })
-  app.on('will-quit', () => { remote.close(); control.close(); flows.flush(true); chats.closeAll(); far.closeAll(); terms.killAll(); closeCodex(); closeBridge(); voice.cancel(); voice.close() })
+  app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll(); workspace.drop(); remote.close(); control.close(); flows.flush(true); chats.closeAll(); far.closeAll(); terms.killAll(); closeCodex(); closeBridge(); voice.cancel(); voice.close() })
 }

@@ -3,7 +3,7 @@
 export const READ = function READ(only?: number): unknown {
   const g = globalThis as any, A = 'a[href],button,input,select,textarea,summary,[contenteditable=""],[contenteditable="true"],[onclick],[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=option],[role=combobox],[role=textbox]'
   const cut = (t: string, n = 140) => { t = t.replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t }
-  const name = (e: any) => cut(e.getAttribute('aria-label') || [...(e.labels ?? [])].map((l: any) => l.innerText).join(' ') || (/^(submit|button|reset)$/.test(e.type) && e.value) || (e.tagName === 'SELECT' ? '' : e.innerText) || e.placeholder || e.title || e.querySelector?.('img[alt]')?.alt || e.querySelector?.('svg title')?.textContent || e.name || (e.tagName === 'A' ? e.getAttribute('href') ?? '' : ''))
+  const name = (e: any) => cut(e.getAttribute('aria-label') || [...(e.labels ?? [])].map((l: any) => l.innerText).join(' ') || (/^(submit|button|reset)$/.test(e.type) && e.value) || (e.tagName === 'SELECT' ? '' : e.innerText) || e.placeholder || e.title || e.querySelector?.('img[alt]')?.alt || e.querySelector?.('svg title')?.textContent || e.querySelector?.('svg[aria-label]')?.getAttribute('aria-label') || e.name || (e.tagName === 'A' ? e.getAttribute('href') ?? '' : ''))
   if (only) { const e = g.__at?.[only]; return e ? name(e) : '' }
   const at: (Element | null)[] = (g.__at = [null]), out: string[] = []; let buf = ''
   const flush = () => { const t = buf.replace(/\s+/g, ' ').trim(); if (t) out.push(t); buf = '' }
@@ -13,7 +13,7 @@ export const READ = function READ(only?: number): unknown {
     const s = getComputedStyle(n); if (s.display === 'none' || s.visibility === 'hidden') return
     if (n.matches(A) && n.type !== 'hidden') {
       const r = n.getBoundingClientRect(); if (!r.width && !r.height) return
-      const i = at.push(n) - 1, tag = n.tagName, kind = tag === 'A' ? 'bağlantı' : tag === 'SELECT' ? 'seçim' : tag === 'TEXTAREA' || n.isContentEditable || (tag === 'INPUT' && !/^(button|submit|reset|checkbox|radio|file|image)$/.test(n.type)) ? 'yazı alanı' : /^(checkbox|radio)$/.test(n.type) ? 'işaret' : 'düğme'
+      const i = at.push(n) - 1, tag = n.tagName, kind = n.type === 'file' && tag === 'INPUT' ? 'dosya alanı' : tag === 'A' ? 'bağlantı' : tag === 'SELECT' ? 'seçim' : tag === 'TEXTAREA' || n.isContentEditable || (tag === 'INPUT' && !/^(button|submit|reset|checkbox|radio|file|image)$/.test(n.type)) ? 'yazı alanı' : /^(checkbox|radio)$/.test(n.type) ? 'işaret' : 'düğme'
       let x = `[${i}] ${kind} “${name(n)}”`
       if (kind === 'işaret') x += n.checked ? ' (seçili)' : ''
       else if (tag === 'SELECT') x += ` = ${cut(n.selectedOptions[0]?.text ?? '')} {${[...n.options].slice(0, 25).map((o: any) => cut(o.text, 40)).join(' | ')}}`
@@ -29,11 +29,12 @@ export const READ = function READ(only?: number): unknown {
     if (block) flush(); else if (n.tagName === 'BR') flush()
   }
   if (document.body) walk(document.body); flush()
+  if ([...document.querySelectorAll('input[type=file]')].some((e: any) => !at.includes(e))) out.push('(Sayfada dosya yükleme yeri var: web_yukle)')
   return { url: location.href, title: document.title, text: out.join('\n') }
 }
 /** Basılınca ne olacağını söyler: düğmenin görünen ve gizli bütün adları; Enter’da gönderilecek formun düğmesi. Ne olacağı bilinmiyorsa loose. */
 export const HIT = function HIT(no: number, enter: boolean) {
-  const e: any = no ? (globalThis as any).__at?.[no] : document.activeElement, all = (x: any) => [...new Set([x.getAttribute('aria-label'), x.innerText, x.value, x.title, x.querySelector?.('img[alt]')?.alt].filter(Boolean).map((t: string) => t.replace(/\s+/g, ' ').trim()))].join(' / ').slice(0, 160)
+  const e: any = no ? (globalThis as any).__at?.[no] : document.activeElement, all = (x: any) => [...new Set([x.getAttribute('aria-label'), x.innerText, x.value, x.title, x.querySelector?.('img[alt]')?.alt, x.querySelector?.('svg[aria-label]')?.getAttribute('aria-label')].filter(Boolean).map((t: string) => t.replace(/\s+/g, ' ').trim()))].join(' / ').slice(0, 160)
   if (!e || e === document.body) return { label: '', loose: false }
   if (!enter || /^(A|BUTTON|SUMMARY)$/.test(e.tagName) || /^(button|submit|image|reset)$/.test(e.type)) return { label: all(e), loose: false }
   if (/^(checkbox|radio)$/.test(e.type)) return { label: '', loose: false }
@@ -45,13 +46,23 @@ export const HIT = function HIT(no: number, enter: boolean) {
 export const POINT = async function POINT(no: number) {
   const e = (globalThis as any).__at?.[no]; if (!e) throw new Error('Bu numarada öğe yok; web_oku ile yeniden bak')
   if (!e.isConnected) throw new Error('Öğe sayfadan kalkmış; web_oku ile yeniden bak')
-  if (e.type === 'file') throw new Error('Dosyayı kullanıcı seçer')
+  if (e.type === 'file') throw new Error('Bu bir dosya alanı; web_yukle kullan')
   if (e.disabled) throw new Error('Öğe devre dışı, basılamıyor')
   e.closest('a[target]')?.removeAttribute('target'); e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); await new Promise((r) => setTimeout(r, 80))
   const r = [...e.getClientRects()].find((q: DOMRect) => q.width && q.height) ?? e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
   let t: any = document.elementFromPoint(x, y); while (t?.shadowRoot?.elementFromPoint(x, y) && t.shadowRoot.elementFromPoint(x, y) !== t) t = t.shadowRoot.elementFromPoint(x, y)
   if (t && t !== e && !e.contains(t) && !t.contains(e) && ![...(e.labels ?? [])].some((l: any) => l.contains(t))) throw new Error('Öğenin üstünde başka bir şey var: ' + (t.innerText || t.tagName).slice(0, 80))
   return { x, y }
+}
+/** Dosya kutusunu bulur: numaralı öğenin kendisi, içindeki ya da etiketinin kutusu; numara yoksa açık penceredeki ve türü uyan kutu. */
+export const FILE = function FILE(no: number, files: string[]) {
+  const is = (e: any) => e?.tagName === 'INPUT' && e.type === 'file' && !e.disabled
+  if (no) { const e = (globalThis as any).__at?.[no]; if (!e?.isConnected) throw new Error('yok'); return is(e) ? e : is(e.control) ? e.control : is(e.closest('label')?.control) ? e.closest('label').control : e.querySelector('input[type=file]:not(:disabled)') }
+  const all: any[] = [], walk = (r: any) => { for (const e of r.querySelectorAll('*')) { if (is(e)) all.push(e); if (e.shadowRoot) walk(e.shadowRoot) } }; walk(document)
+  const kind = (f: string) => { const x = f.split('.').pop()!.toLowerCase(); return /^(mp4|mov|webm|m4v|avi|mkv)$/.test(x) ? 'video/' : /^(jpe?g|png|gif|webp|heic|avif|bmp)$/.test(x) ? 'image/' : /^(mp3|wav|m4a|ogg|flac)$/.test(x) ? 'audio/' : '' }
+  const fits = (e: any) => { const a = (e.accept ?? '').toLowerCase(); return !a || files.every((f) => { const k = kind(f), x = '.' + f.split('.').pop()!.toLowerCase(); return a.includes(x) || a.includes('*/*') || (!!k && a.includes(k)) }) }
+  const score = (e: any) => (e.closest('[role=dialog],dialog') ? 2 : 0) + (files.length < 2 || e.multiple ? 1 : 0)
+  return all.filter(fits).sort((x, y) => score(y) - score(x))[0] ?? null
 }
 /** Alanı yazmaya hazırlar; seçim, tarih gibi alanları kendisi doldurur. */
 export const FILL = function FILL(no: number, text: string, local: boolean) {

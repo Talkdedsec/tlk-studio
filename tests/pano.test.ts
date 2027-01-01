@@ -42,6 +42,14 @@ test('pano: sıralama, taşınan sohbet ve bozuk dosya', async () => {
   expect(b.get(p).tasks.find((x) => x.id === l[1].id)!.chat).toBe(to); void c.send(to, 'sürdür'); await until(() => b.get(p).tasks.find((x) => x.id === l[1].id)!.col === 'run'); await until(() => sent.some((x) => x[0] === chat && x[1].includes('sürdür'))); ends.get(chat)!({ t: 'text', text: 'bitti yine' }); ends.get(chat)!({ t: 'done' }); await until(() => b.get(p).tasks.find((x) => x.id === l[1].id)!.note === 'bitti yine')
   expect(b.parse('{"tasks":[{"title":"x","col":"kotu","chat":"../a.exe","issue":{"url":"javascript:1"}},{"id":"y"},null]}').tasks).toEqual([expect.objectContaining({ title: 'x', col: 'todo' })]); expect(b.parse('{"tasks":[{"title":"x","chat":"../a.exe","issue":{"url":"javascript:1"}}]}').tasks[0]).not.toHaveProperty('chat')
 }, 40000)
+test('pano: silinen görev yerine, sütununa ve sohbetine geri gelir; iş başlamaz', async () => {
+  const p = b.create('Is', 'Geri'), l = b.add(p, ['a', 'orta', 'c'].map((title) => ({ title }))), names = () => b.get(p).tasks.map((x) => x.title), chat = await b.start(p, l[1].id); await finish(chat, 'ok'); await until(() => b.get(p).tasks.find((x) => x.id === l[1].id)!.col === 'done')
+  b.move(p, l[1].id, 'todo', l[2].id); const was = b.get(p).tasks, n = sent.length, k = b.remove(p, l[1].id); expect(names()).toEqual(['a', 'c']); b.restore(k); expect(b.get(p).tasks).toEqual(was); expect(was[1].chat).toBe(chat); expect(() => b.restore(k)).toThrow('geri getirilemiyor')
+  // Arada komşu gidip yeni görev gelse de kalan komşusunun yanına döner; sohbetin yeni yolu korunur.
+  const k2 = b.remove(p, l[1].id); b.remove(p, l[2].id); b.add(p, [{ title: 'd' }]); c.flushMoves(chat); const to = await v.rename(chat, 'Geri adı'); ctl.shifted(chat, to); b.restore(k2); expect(names()).toEqual(['a', 'orta', 'd']); expect(b.get(p).tasks[1].chat).toBe(to)
+  const x = { title: 'g', issue: { no: 1, url: 'https://github.com/ornek/depo/issues/1' } }, [g1] = b.add(p, [x]), k3 = b.remove(p, g1.id); b.add(p, [x]); expect(() => b.restore(k3)).toThrow('zaten panoda'); expect(names()).toEqual(['a', 'orta', 'd', 'g'])
+  const k4 = b.remove(p, l[0].id), q = await v.rename(p, 'Geri yeni'); ctl.shifted(p, q); b.restore(k4); expect(b.get(q).tasks[0].title).toBe('a'); expect(sent).toHaveLength(n)
+}, 40000)
 test('GitHub: kayıt göreve döner, sohbet kopyada ve sormadan komut çalıştırmadan açılır, onaydan sonra istek açılır', async () => {
   const p = b.create('Is', 'Git'), { repo: name, list } = await g.issues(p); expect(name).toBe('ornek/depo'); expect(list[0]).toMatchObject({ no: 7, labels: ['hata'] })
   const x = { title: list[0].title, text: list[0].text, issue: { no: 7, url: list[0].url } }, [q] = b.add(p, [x]); expect(b.add(p, [x])).toEqual([])

@@ -105,7 +105,7 @@ pre { font:12px/1.5 'Cascadia Mono',Consolas,monospace; white-space:pre-wrap; ov
 .heat { display:grid; grid-template-rows:repeat(7,13px); grid-auto-flow:column; grid-auto-columns:13px; gap:3px } .heat i { border-radius:3px; background:var(--up) } .heat .none { background:none }
 .meter { display:grid; grid-template-columns:120px 1fr auto; gap:10px; align-items:center } .meter i { height:8px; border-radius:5px; background:var(--up); overflow:hidden } .meter em { display:block; height:100%; background:var(--acc); border-radius:5px }
 .chips { display:flex; flex-wrap:wrap; gap:6px } .chips button,.kbd { background:var(--up); padding:5px 11px } .kbd { min-width:90px; justify-content:center; border:1px solid var(--line) } .lit { color:var(--acc)!important } .kbd.lit { border-color:var(--acc); color:var(--ink)!important } :root[data-theme=light] .lit { color:var(--ink)!important; background:var(--up) }
-.set select { max-width:200px } .set>div { min-width:0 } .tour p,.keep { margin:0; white-space:pre-wrap } .tour h2 { margin:0; font-size:18px } .zoomed { max-width:92vw; max-height:90vh; border-radius:8px }
+.set select { max-width:200px; flex:none; field-sizing:content } .set>div { min-width:0 } .tour p,.keep { margin:0; white-space:pre-wrap } .tour h2 { margin:0; font-size:18px } .zoomed { max-width:92vw; max-height:90vh; border-radius:8px }
 .filesdock { height:100%; display:flex; flex-direction:column } .flist { display:flex; align-items:center; gap:4px; padding:6px 8px } .ftree { flex:1; min-height:0; overflow:auto; padding:0 4px 6px } .ftree.half { flex:0 0 34% } .fview { flex:1; min-height:0; display:flex; flex-direction:column; border-top:1px solid var(--line) } .cut { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .fview .diff { padding:8px 10px; overflow:auto }
 .codeview { flex:1; overflow:auto; font:12px/1.55 'Cascadia Mono',Consolas,monospace; user-select:text; padding:6px 0 } .codeview>div { display:flex; white-space:pre } .codeview i { flex:none; width:46px; padding-right:10px; text-align:right; color:var(--dim); font-style:normal; user-select:none; opacity:.7 } .codeview .hit { background:color-mix(in srgb,var(--acc) 16%,transparent) } .codeview code { background:none; padding:0; font:inherit } .codeedit { flex:1; border:0; border-radius:0; font:12px/1.55 'Cascadia Mono',Consolas,monospace; white-space:pre; padding:8px 12px; outline:0; background:var(--card) }
 .hljs-comment,.hljs-quote { color:var(--dim) } .hljs-keyword,.hljs-selector-tag,.hljs-literal,.hljs-built_in { color:#b49af0 } .hljs-string,.hljs-attr,.hljs-regexp { color:#8fcf9b } .hljs-number,.hljs-symbol { color:#e3ae6b } .hljs-title,.hljs-section,.hljs-name { color:#82b7ee } .hljs-type,.hljs-variable { color:#e59b86 }
@@ -312,7 +312,7 @@ button { transition:background-color .14s,border-color .14s,color .14s } .send:a
 .face { display:grid; flex:none } .face.working { animation:hop .5s steps(2) infinite } @keyframes hop { 50% { transform:translateY(-2px) } } .dot { border-radius:1px } .dot.working { animation:blink 1s steps(2) infinite }
 .row-f .pxi { color:var(--dim) } .row-f.on .pxi { color:var(--acc) } .tab .pxi { color:var(--dim) } .tab.on .pxi { color:var(--ink) } :root[data-theme=light] .row-f.on .pxi { color:color-mix(in srgb,var(--acc) 50%,#1c2600) }
 .walls button .scene { aspect-ratio:16/9; height:auto; border-radius:8px }
-.hello-box aside .scene { position:absolute; inset:0; z-index:-2 } .hello-box aside .starling { margin:-14px 0 0 -12px } .hello-box h1 { margin-top:4px } .hello-box ol { margin-top:22px } .hello-box .walls { display:grid; grid-template-columns:repeat(7,1fr); gap:8px } .hello-box .walls button { padding:2px; border:2px solid transparent; border-radius:9px; min-width:0 } .hello-box .walls button.on { border-color:var(--acc) } .hello-box .walls .scene,.hello-box .walls .none { width:100%; aspect-ratio:16/10; border-radius:5px } .hello-box .walls .none { display:block; background:var(--up) } .hello-box .mock { height:104px } .hello-box h3 { margin:18px 0 9px } .ais em { background:var(--deep) }
+.hello-box aside .scene { position:absolute; inset:0; z-index:-2 } .hello-box h1 { margin-top:4px } .hello-box ol { margin-top:22px } .hello-box .walls { display:grid; grid-template-columns:repeat(7,1fr); gap:8px } .hello-box .walls button { padding:2px; border:2px solid transparent; border-radius:9px; min-width:0 } .hello-box .walls button.on { border-color:var(--acc) } .hello-box .walls .scene,.hello-box .walls .none { width:100%; aspect-ratio:16/10; border-radius:5px } .hello-box .walls .none { display:block; background:var(--up) } .hello-box .mock { height:104px } .hello-box h3 { margin:18px 0 9px } .ais em { background:var(--deep) }
 /* Ana ekran: kesik köşeli göstergeler */
 .home .gauge { --cut:polygon(0 12px,4px 12px,4px 8px,8px 8px,8px 4px,12px 4px,12px 0,100% 0,100% calc(100% - 12px),calc(100% - 4px) calc(100% - 12px),calc(100% - 4px) calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) calc(100% - 4px),calc(100% - 12px) calc(100% - 4px),calc(100% - 12px) 100%,0 100%); position:relative; isolation:isolate; border:0; border-radius:0; padding:13px 15px 12px; clip-path:var(--cut); background:color-mix(in srgb,var(--acc) 34%,var(--line)); backdrop-filter:none }
 .home .gauge:before { content:''; position:absolute; inset:1px; z-index:-1; clip-path:var(--cut); background:radial-gradient(color-mix(in srgb,var(--acc) 9%,transparent) 1px,transparent 1.2px) 0 0/8px 8px,linear-gradient(180deg,color-mix(in srgb,var(--acc) 9%,#14171a),#121417 70%) }
@@ -322,18 +322,18 @@ button { transition:background-color .14s,border-color .14s,color .14s } .send:a
 .home .split3 { gap:3px; height:10px } .home .split3 i { border-radius:0; background-image:repeating-linear-gradient(90deg,transparent 0 5px,#121417 5px 6px) }
 .gtip { border-radius:0 } .home .center header { align-items:flex-end } .home .center header small { color:var(--dim); font-size:12.5px } .home h1 { margin:0 0 2px } .home time { color:var(--ink) }
 .deskhead { display:flex; align-items:center; gap:7px; padding:11px 14px; font-size:12.5px; border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent); color:var(--dim) } .deskhead b { color:var(--ink); font-weight:600 } .deskhead small { font-size:12px }
-.idea .starling { margin-bottom:-4px } .hello .starling { margin-bottom:2px } .inbox h3 { display:flex; align-items:center; gap:8px } .inbox h3 small { font-weight:400 } .inbox h3 button { padding:4px }
+.inbox h3 { display:flex; align-items:center; gap:8px } .inbox h3 small { font-weight:400 } .inbox h3 button { padding:4px }
 :root[data-theme=light] .home .gauge:before { background:radial-gradient(#0000000f 1px,transparent 1.2px) 0 0/8px 8px,#fff } :root[data-theme=light] .home .gauge { background:color-mix(in srgb,var(--acc) 45%,#8f9580) } :root[data-theme=light] .gauge :is(strong,li b),:root[data-theme=light] .gauge.last button { color:var(--ink) } :root[data-theme=light] .gauge :is(p,li,footer) { color:var(--dim) } :root[data-theme=light] .gauge header { color:#3d5200 } :root[data-theme=light] .home .gbars i { --bk:color-mix(in srgb,var(--acc) 72%,#6b7a3a) } :root[data-theme=light] .home .gbars span:last-child i.now { --bk:#3d5200 } :root[data-theme=light] .home .split3 i { background-image:repeating-linear-gradient(90deg,transparent 0 5px,#fff 5px 6px) }
-@media (prefers-reduced-motion:reduce) { .starling,.face.working { animation:none } }
+@media (prefers-reduced-motion:reduce) { .face.working { animation:none } }
 .home .gauge header { display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:8px; padding:0 0 9px 8px } .home .gauge header .pxt { margin:-2px 0 } .home .gauge strong .pxt { margin:-6px 0 -2px; max-width:100% } .home .gauge footer { font-size:11.5px }
 /* Ana ekrandaki canlı pencere */
 .desk { position:relative; overflow:hidden; isolation:isolate } .desk.live .window { position:absolute; inset:0 0 118px; z-index:-1 } .desk.live .window:after { content:''; position:absolute; inset:0; background:radial-gradient(60% 62% at 50% 56%,#0b0c10b8,#0b0c1040 75%,transparent),linear-gradient(180deg,#0b0c1099,transparent 24%,transparent 66%,#1d1e22) }
 .desk.live .deskhead { border-color:#ffffff14; color:#ffffffc4 } .desk.live .deskhead b,.home .desk.live .idea h2 { color:#fff } .desk.live .idea p { color:#ffffffd1 } .desk.live .ideas button { background:#0f1116c9; border-color:#ffffff33; color:#fff } .desk.live .ideas button:hover { background:#22262fe6; border-color:var(--acc) } .home .desk.live .idea h2 { font-size:22px; text-shadow:0 2px 0 #0009 } .desk.live .idea p { text-shadow:0 1px 0 #0009 }
 :root[data-theme=light] .desk.live .window:after { background:radial-gradient(60% 62% at 50% 56%,#0b0c10b8,#0b0c1040 75%,transparent),linear-gradient(180deg,#0b0c1099,transparent 24%,transparent 70%,#fff) }
 /* Karşılamada manzara üstte, yazı düz zeminde */
-.hello-box aside { padding-top:206px; background:#0e1016 } .hello-box aside .scene { inset:0 0 auto; height:232px } .hello-box aside::after { background:linear-gradient(180deg,transparent 150px,#0e1016 232px) } .hello-box aside .starling { position:absolute; left:100px; top:82px; margin:0 } .hello-box h1 { font-size:27px; margin:4px 0 8px } .hello-box ol { margin-top:20px; gap:10px }
+.hello-box aside { padding-top:206px; background:#0e1016 } .hello-box aside .scene { inset:0 0 auto; height:232px } .hello-box aside::after { background:linear-gradient(180deg,transparent 150px,#0e1016 232px) } .hello-box h1 { font-size:27px; margin:4px 0 8px } .hello-box ol { margin-top:20px; gap:10px }
 
-.cont>button .starling { margin:-13px -8px -7px -10px }
+
 .desk.live .window:after { background:linear-gradient(180deg,#0b0c1080,transparent 20%,transparent 46%,#0b0c10a6 66%,#0b0c1080 80%,#1d1e22) } :root[data-theme=light] .desk.live .window:after { background:linear-gradient(180deg,#0b0c1080,transparent 20%,transparent 46%,#0b0c10a6 66%,#0b0c1073 84%,#fff) }
 .desk.live .idea { justify-content:flex-end; padding-bottom:38px } .desk.live .deskhead,.desk.live .deskhead small { color:#ffffffd1 }
 .home .gauge header { color:color-mix(in srgb,var(--acc) 80%,#fff) } .home .gauge header .no { opacity:.6 } :root[data-theme=light] .home .gauge header { color:#3d5200 }
@@ -346,12 +346,12 @@ svg.pxl.pxl.pxl { width:var(--px)!important; height:var(--px)!important; flex:no
 .tabpage .shape { position:absolute; right:14px; bottom:14px; z-index:3; display:flex; align-items:center; gap:4px; padding:2px 13px 2px 5px; border-radius:22px; border:1px solid var(--line); background:var(--card); box-shadow:0 6px 18px #0004 } .tabpage .shape:hover { border-color:var(--acc) }
 .tabpage .blank { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:var(--bg) } .tabpage .blank h2 { margin:0; font-size:22px } .tabpage .blank form { display:flex; gap:8px; width:min(520px,86%) } .tabpage .blank input { flex:1; padding:11px 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink) } .tabpage .blank>div { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:620px } .tabpage .blank>div button { border:1px solid var(--line); border-radius:9px; padding:6px 11px; color:var(--dim) }
 .botface { display:block; flex:none }
-.starling { display:block; flex:none; animation:st-bob 2.8s ease-in-out infinite; transform-origin:50% 92% } .starling>i { display:block; width:100%; height:100%; background-repeat:no-repeat; animation:st-blink 3.4s step-end infinite }
-@keyframes st-blink { 0%,100% { mask-position:0 var(--fy) } 92% { mask-position:var(--fw) var(--fy) } } @keyframes st-swap { 0%,100% { mask-position:0 var(--fy) } 50% { mask-position:var(--fw) var(--fy) } }
-@keyframes st-bob { 50% { transform:translateY(-1.5%) scale(1.012,.988) } } @keyframes st-hop { 0%,100% { transform:scale(1.06,.93) } 45% { transform:translateY(-11%) scale(.97,1.04) } } @keyframes st-sway { 0%,100% { transform:rotate(-6deg) } 50% { transform:rotate(6deg) translateY(-4%) } } @keyframes st-breath { 50% { transform:scale(1.025,.97) } } @keyframes st-shake { 0%,60%,100% { transform:none } 65%,75%,85% { transform:translateX(-2%) } 70%,80%,90% { transform:translateX(2%) } }
-.m-is { animation-duration:.72s } .m-is>i { animation:st-swap .36s step-end infinite } .m-bekle { animation:st-shake 2.4s infinite } .m-bekle>i { animation:st-swap .5s step-end infinite } .m-bitti { animation:st-hop .72s infinite } .m-bitti>i { animation:st-swap .72s step-end infinite } .m-uyku { animation:st-breath 3.4s ease-in-out infinite } .m-uyku>i { animation:st-swap 3.4s step-end infinite } .m-dusun>i { animation:st-swap 2.2s step-end infinite } .m-oku>i { animation:st-swap 2s step-end infinite } .m-hata { animation:st-shake 2s infinite } .m-hata>i { animation:st-swap 1s step-end infinite } .m-dans { animation:st-sway .8s ease-in-out infinite } .m-dans>i { animation:st-swap .8s step-end infinite }
+
+
+
+
 .botface { background-repeat:no-repeat } 
-@media (prefers-reduced-motion:reduce) { .starling,.starling>i { animation:none } }
+
 
 /* Sade ana ekran: tek sütun, tek grafik, resmin üstünde yazı yok. */
 .mark { display:inline-grid; place-items:center; flex:none; font-style:normal; line-height:1; color:var(--ink); vertical-align:-.18em } .mark svg { display:block } .mark.tile { background:#26272b; box-shadow:inset 0 0 0 1px #ffffff14; font-weight:700 } :root[data-theme=light] .mark.tile { background:#fff; box-shadow:inset 0 0 0 1px #00000017 } .oc-in { fill:#4B4B4B } .oc-out { fill:#EEE } :root[data-theme=light] .oc-in { fill:#D2D2D2 } :root[data-theme=light] .oc-out { fill:#1F1F1F } .ais em { background:none } .seg .mark,.set b .mark,.meter .mark,.menu .mark { margin-right:6px } .thumb small .mark,.past .mark { margin-right:4px }
@@ -372,7 +372,7 @@ svg.pxl.pxl.pxl { width:var(--px)!important; height:var(--px)!important; flex:no
 @container ana (max-width:860px) { .home .cockpit { grid-template-columns:minmax(0,1fr) } .home aside { display:none } }
 /* Kartlar düz renk; kimlik yalnız başlıktaki ince çizgide. */
 .card.tint{ background:#191a1d!important; border-top:2px solid color-mix(in srgb,var(--tint) 70%,#191a1d)!important; box-shadow:0 8px 24px -16px #000 } :root[data-theme=light] .card.tint{ background:#fff!important }
- .cont>button .starling { display:none }
+
 .hello-box { height:min(640px,94vh) } .hello-box section { padding-bottom:26px }
 .home .gbars i { display:block; position:static; flex:none; min-height:2px; transform:none; opacity:1 } .home .gbars span { display:grid; grid-template-rows:minmax(0,1fr) auto; align-items:end; justify-items:stretch; text-align:center }
 .walls .scene { image-rendering:auto } .home .inbox>div>button span { margin:0; padding:0; line-height:1.4; min-height:0; height:auto; align-self:center }
@@ -385,9 +385,9 @@ svg.pxl.pxl.pxl { width:var(--px)!important; height:var(--px)!important; flex:no
 /* Nokta baskı: tek mürekkep, düz zemin. */
 :root { --ink1:#5c8ad0; --paper:#121419 } :root[data-theme=light] { --ink1:#2c70c8; --paper:#fff }
 span.scene { display:block; overflow:hidden; background:var(--paper) } span.scene canvas { display:block; image-rendering:pixelated }
-.starling>i { background:var(--ink1); mask-repeat:no-repeat; mask-position:0 var(--fy); image-rendering:pixelated }
+
 .wall.dots { opacity:1 } .home .band { border:1px solid var(--line) } .home .band .scene { position:absolute; inset:0 }
-.hello-box aside::after { background:none!important } .hello-box aside { background:var(--paper)!important; color:var(--ink)!important } .hello-box aside p,.hello-box aside small,.hello-box li { color:var(--dim)!important } .hello-box li.on { color:var(--ink)!important } .hello-box li i { background:var(--up)!important; color:var(--ink) } .hello-box li.on i { background:var(--acc)!important; color:#101208!important } .hello-box aside .starling { display:none }
+.hello-box aside::after { background:none!important } .hello-box aside { background:var(--paper)!important; color:var(--ink)!important } .hello-box aside p,.hello-box aside small,.hello-box li { color:var(--dim)!important } .hello-box li.on { color:var(--ink)!important } .hello-box li i { background:var(--up)!important; color:var(--ink) } .hello-box li.on i { background:var(--acc)!important; color:#101208!important } 
 :root { --ink1:#6a98e0 } :root[data-theme=light] { --ink1:#2c70c8 } .home .band { height:220px } .hello-box aside { padding-top:252px } .ground~.world .frame { background:none }
 .walls button { min-width:0 } .walls span.scene { position:relative } span.scene canvas { position:absolute; left:0; top:0 }
 :root[data-theme=light] .walls :is(.none,.own) { background:radial-gradient(circle,#c9ccd2 1.2px,transparent 1.4px) 0 0/13px 13px,#fff }
@@ -584,3 +584,53 @@ button.switch[role=switch][aria-checked=true], .set button.switch[aria-checked=t
 .modpage { display:flex; flex-direction:column; gap:12px } .modpage>.set { background:#212226; border:1px solid var(--line); border-radius:12px; padding:13px 16px } .modpage .set small { margin-top:3px } .modpage>.set+.set { margin-top:-4px } .modpage h3 { margin:10px 0 0 } :root[data-theme=light] .modpage>.set { background:#f8f8f6; border-color:#e2e2dc }
 .prefs small.warn { color:var(--amber) } .prefs label.set { cursor:pointer } .prefs label.set>small { flex:none } .prefs .bringbar { position:sticky; bottom:-22px; box-shadow:0 26px 0 #1d1f23; padding:10px 0; background:#1d1f23; z-index:1 } :root[data-theme=light] .prefs .bringbar { background:#fff; box-shadow:0 26px 0 #fff }
 .hello-box section>.row { gap:8px } .hello-box section>.row button { border:1px solid var(--line); padding:9px 14px }
+/* sağ tık menüsü: alt menü, klavye ile gezinme */
+.menus { display:contents } .menu.deep { z-index:71 } .menu>button { gap:10px; border-radius:7px } .menu>button>span { flex:1; min-width:0; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .menu>button>:is(svg,small) { flex:none } .menu>button>svg { opacity:.6 } .menu>button.at,.menu>button[aria-expanded=true] { background:var(--up) } .menu>button.danger.at { background:color-mix(in srgb,var(--red) 16%,transparent) } .menu>button:disabled { opacity:.4 } .menu>button.chosen>svg { opacity:1 } .menu>hr:first-child,.menu>hr:last-child,.menu>hr+hr { display:none } .menu:not(.deep) { animation-duration:.11s } .menu.deep { animation:none }
+/* tuvaldeki proje dosyası ve klasör kartı */
+.folder { height:100%; display:flex; flex-direction:column; min-height:0 } .folder .flist { flex:none; border-bottom:1px solid var(--line) } .folder .flist input { min-width:0 } .folder .ftree { padding:5px 5px 8px } .card .fview { height:100%; border-top:0 } .card .fview>.fbar { padding:3px 8px; flex:none } .card:not(.sel) :is(.ftree,.codeview,.mdview,.diff) { overflow:hidden }
+.dicon { display:inline-flex; color:var(--dim) } .head b.slant { font-style:italic; font-weight:500 } .head button.locked { opacity:.75; margin-right:24px } .row-f.mod span { color:color-mix(in srgb,var(--amber) 82%,var(--ink))!important } .row-f.new span { color:color-mix(in srgb,var(--green) 80%,var(--ink))!important } .row-f.gone span { color:var(--dim)!important; text-decoration:line-through } .fview .row { flex-wrap:wrap } .folder .row-f.over,.filesdock .row-f.over { outline:1px solid var(--acc); outline-offset:-1px }
+.yrd { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line) } .yrd>header { display:flex; align-items:center; gap:2px; height:38px; padding:0 6px 0 14px; border-bottom:1px solid var(--line); -webkit-app-region:drag } .yrd>header b { font-size:13px } .yrd>header button { -webkit-app-region:no-drag; flex:none; padding:6px; color:var(--dim) } .yrd>header button:hover { color:var(--ink) }
+/* ufak düzenler: ayar satırı, dar ekran, ana sayfa düğmeleri, düz yazı kartı */
+.prefs .set>.seg { flex:none } .prefs .set>.seg:has(>button:nth-child(5)) { flex:0 1 auto; flex-wrap:wrap; justify-content:flex-end } .prefs .set:has(>button+button) { gap:8px } .prefs .set:has(>button+button)>div:first-child { flex:1 }
+.prefs>.row:first-child { align-items:center } .prefbox .prefs>.row:first-child>button { margin:0 -6px 14px 0 } .prefbox .prefs>:is(.row,.chips)+h3 { margin-top:24px!important }
+@media (max-width:820px) { .prefs .set:has(>:is(.switch,input[type=checkbox],button:only-of-type)) { flex-wrap:nowrap } }
+.home .quick { display:grid; grid-template-columns:repeat(8,auto) } @container ana (max-width:1000px) { .home .quick { grid-template-columns:repeat(4,minmax(0,1fr)) } } @container ana (max-width:640px) { .home .quick button { padding-inline:4px; gap:5px } } @container ana (max-width:470px) { .home .quick { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+.card .body>.md.read { padding:12px 16px; height:100%; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere }
+/* sohbet: tıklama alanları, sürükleme, dar kart */
+.md code.goto { border-block:3px solid transparent; background-clip:padding-box }
+.foot .acts button { min-width:24px; min-height:24px; justify-content:center }
+.md .code button { min-width:24px; min-height:24px; justify-content:center } .md .code button:focus-visible { opacity:1 }
+.pics button { width:20px; height:20px; padding:0; justify-content:center }
+.ring.hot { width:20px; height:20px; mask:radial-gradient(circle,transparent 6px,#000 6.6px) }
+.composer.over { outline:1px solid var(--acc); outline-offset:-1px }
+.copybar { flex-wrap:wrap } .copybar>.grow { min-width:120px } .copybar>button { white-space:nowrap }
+.port.out:after { inset:-4px } .wires .held .line { stroke:var(--acc); stroke-width:2.4 } .wires .held .tip { opacity:1 }
+.rulebox>small { display:block; margin:4px 0 2px; color:var(--dim); line-height:1.45 }
+.minimap { padding-bottom:26px } .minimap button { min-width:26px; min-height:22px; justify-content:center; bottom:2px }
+.empty.tall { flex-direction:column } .empty.tall>button { background:var(--up); color:var(--ink); padding:6px 12px }
+.gname>b { display:flex; align-items:baseline } .gname>b>span { max-width:420px; overflow:hidden; text-overflow:ellipsis } .gname .locked { padding:5px; color:var(--dim) }
+/* kenar çubuğu ve yan panel: ufak düzenler */
+.side { position:relative } .side>.grip { position:absolute; right:-3px; top:0; bottom:0; z-index:5; -webkit-app-region:no-drag }
+.seek label:focus-within { border-color:var(--ink); box-shadow:0 0 0 1px var(--ink) } .seek label button { flex:none; margin-right:-6px }
+.row-f .kind { color:var(--ink); opacity:.75!important }
+.dock .fbar>.tno { min-width:26px; min-height:26px; justify-content:center }
+.dock .empty:has(>.solid) { flex-direction:column }
+.tip { white-space:pre-line; overflow-wrap:anywhere }
+.tab button { min-width:20px; min-height:20px; justify-content:center; flex:none } .tab button:focus-visible { opacity:1 }
+.tab.over { box-shadow:inset 0 0 0 1px var(--acc) }
+/* Not, odak ve gün özeti: küçük düzeltmeler */
+.note .read:focus { outline:0 } .ntools { flex-wrap:wrap }
+.tile.aim { outline:2px solid var(--acc); outline-offset:-2px }
+.day>div>header { flex-wrap:wrap }
+.hello-box footer small { align-self:center; color:var(--dim) }
+/* Tuvaldeki web kartı yüklenirken ince çizgi; hareket azaltılmışsa durağan kalır */
+.web>.load { position:absolute; inset:0 0 auto; height:2px; z-index:3; pointer-events:none; background:var(--acc); opacity:.75; animation:web-load 1.4s ease-in-out infinite } @keyframes web-load { from { clip-path:inset(0 100% 0 0) } 50% { clip-path:inset(0) } to { clip-path:inset(0 0 0 100%) } }
+.tree.over { outline:1px solid var(--acc); outline-offset:-1px; border-radius:8px; clip-path:none!important }
+.page-wrap.chat .log>.quote,.log>.quote { width:auto; max-width:none; margin:0 } .pop.later>small { display:block } .gname,.card>.head { user-select:none } .toast { max-height:40vh; overflow:auto }
+.bot .tlk { margin-right:6px } .tlk { display:inline-grid; place-items:center; flex:none; vertical-align:middle } .tlk img { width:100%; height:100%; display:block } .hello .tlk { margin-bottom:10px } .hello-box aside .tlk { margin-bottom:12px }
+/* Yeşil logo koyu zeminde durur. */
+[data-theme=light] .tlk,[data-theme=light] .side header .brand img { background:#161616; border-radius:24% } [data-theme=light] .tlk img { width:78%; height:78% } [data-theme=light] .side header .brand img { padding:3px }
+/* Yardımcıyla sesle konuşma */
+.withtalk { height:100%; display:flex; flex-direction:column }
+.talk { display:flex; align-items:center; gap:10px; flex:none; padding:8px 12px; border-bottom:1px solid var(--line) } .talk small { color:var(--dim); font-size:12px } .talk>div { flex:1; min-width:0; display:grid } .talk>div small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .talk>button { display:inline-flex; align-items:center; gap:6px; flex:none; padding:6px 10px; border-radius:7px; background:var(--up) } .talk>button.go { background:var(--acc); color:var(--on); font-weight:600 }
+.talk>i,.talkpill>i { width:9px; height:9px; margin:0 4px; border-radius:50%; background:var(--red); flex:none } .talkpill { color:var(--red); white-space:nowrap }

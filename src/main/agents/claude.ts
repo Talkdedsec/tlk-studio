@@ -1,5 +1,7 @@
 import { type Agent, type AgentOpts, type Emit, clip, killTree, lastWords, lineDiff, lines, start } from './base'
 import { isRemote } from '../place'
+import { getSettings } from '../settings'
+import { withClaude } from '../browse'
 import { forClaude, ownOn } from '../servers'
 import { tmpdir } from 'os'
 import type { Decision, Limit, ModelInfo, Step } from '@shared/types'
@@ -46,6 +48,8 @@ export const claude = (o: AgentOpts, emit: Emit): Agent => {
   if (o.session) args.push('--resume', o.session)
   for (const d of o.dirs ?? []) args.push('--add-dir', d)
   const mcp = isRemote(o.cwd) ? { args: o.far ? ['--mcp-config', o.far.file] : [], env: {} } : forClaude(o)
+  // Kullanıcı kendi tarayıcısına izin verdiyse ve Claude eklentisi kuruluysa Claude onu da kullanır. Bu araçların iznini Claude sorar; sormadan çalışan yetkilerde bağlanmaz.
+  if (!isRemote(o.cwd) && getSettings().webMine && ['ask', 'edits'].includes(o.permission) && withClaude()) args.push('--chrome')
   // TLK Studio'nun kendi araçlarında izni TLK Studio sorar (control.ts); burada ikinci kez sorulmaz.
   if (isRemote(o.cwd) ? o.far : ownOn(o)) args.push('--allowedTools', 'mcp__tlkstudio')
   const c = start('claude', [...args, ...mcp.args], o.cwd, mcp.env, o.account, o.path)

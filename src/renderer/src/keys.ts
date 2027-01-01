@@ -1,11 +1,12 @@
 import { keyText } from './os'
 import { modKey, modsOff, useMods } from './Mods'
 import { modCombo } from './modkit'
+import { flipTalk } from './Talk'
 import { closeTab, dirOfActive, get, make, openTab, patchSettings, place, reopen, reveal, toast, useS } from './store'
 /** Bütün kısayollar: ad, varsayılan tuş, iş. always: terminaldeyken de çalışır. */
 export interface Act { label: string; key: string; always?: boolean; run: (e?: KeyboardEvent) => void }
 const cycle = (d: number) => { const s = get().settings, t = s.tabs, i = t.indexOf(s.active ?? ''); if (t.length) openTab(t[(i + d + t.length) % t.length]) }
-const fresh = (tab: boolean) => void make(dirOfActive(), 'chat').then((p) => { if (!p) return; const st = get(), a = st.settings.active, v = a ? st.settings.views[a] : undefined; if (!tab && a?.endsWith('.canvas') && st.canv[a]) place(a, p, (-(v?.x ?? 0) + 300) / (v?.z ?? 1), (-(v?.y ?? 0) + 120) / (v?.z ?? 1)); else openTab(p) })
+const fresh = (tab: boolean) => void make(dirOfActive(), 'chat').then((p) => { if (!p) return; const st = get(), a = st.settings.active, v = a ? st.settings.views[a] : undefined; if (!tab && a?.endsWith('.canvas') && st.canv[a]) { let x = (-(v?.x ?? 0) + 300) / (v?.z ?? 1), y = (-(v?.y ?? 0) + 120) / (v?.z ?? 1); while (st.canv[a].doc.nodes.some((n) => n.type !== 'group' && Math.abs(n.x - x) < 12 && Math.abs(n.y - y) < 12)) { x += 36; y += 36 } place(a, p, x, y) } else openTab(p) })
 const dock = (k: 'term' | 'web' | 'files' | 'helper') => { const s = get(); useS.setState(s.dock && s.dockKind === k ? { dock: false } : { dock: true, dockKind: k }) }
 export const ACTS: Record<string, Act> = {
   palette: { label: 'Ara', key: 'ctrl+k', always: true, run: () => useS.setState((s) => ({ palette: !s.palette })) },
@@ -27,6 +28,7 @@ export const ACTS: Record<string, Act> = {
   reopen: { label: 'Kapanan sekmeyi aç', key: 'ctrl+shift+t', run: reopen },
   close: { label: 'Sekmeyi kapat', key: 'ctrl+w', run: () => { const a = get().settings.active; if (a) closeTab(a) } },
   voice: { label: 'Sesle yaz, bitir', key: 'ctrl+shift+d', run: () => { const l = [...document.querySelectorAll<HTMLElement>('[data-voice]')].filter((x) => x.offsetParent), b = l.find((x) => x.classList.contains('rec')) ?? l.find((x) => x.closest('.composer')?.contains(document.activeElement)) ?? l[0]; if (b) b.click(); else toast('Önce bir sohbet aç') } },
+  talk: { label: 'Yardımcıyla sesle konuş, kapat', key: 'ctrl+shift+m', always: true, run: flipTalk },
   jump: { label: 'Bekleyen sohbete git', key: 'ctrl+j', run: () => { const r = get().recent.find((x) => x.status === 'needs') ?? get().recent.find((x) => x.status === 'done'); if (r) reveal(r.path); else toast('Seni bekleyen sohbet yok') } }
 }
 export const keyOf = (id: string) => get().settings.keys?.[id] ?? ACTS[id].key

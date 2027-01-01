@@ -1,13 +1,13 @@
 import { LOC } from '@shared/dil'
 import { create } from 'zustand'
-import type { Api, CanvasDoc, CanvasNode, ChatState, FlowState, FocusDoc, ModelInfo, Provider, ProviderInfo, Settings, VaultEntry } from '@shared/types'
+import type { Api, CanvasDoc, CanvasNode, ChatState, FlowState, FocusDoc, ModelInfo, Provider, ProviderInfo, QuickJob, Settings, VaultEntry } from '@shared/types'
 import { baseOf, dirOf, extOf, id, isPicture, mergeCanvas, parseCanvas } from '@shared/canvas'
 import { hueMoved } from './hue'
 
 declare global { interface Window { api: Api } }
 export const api = window.api
 
-export interface MenuItem { label: string; bot?: string; run?: () => void; danger?: boolean; hint?: string; sep?: boolean; colors?: (c?: string) => void }
+export interface MenuItem { label: string; /** Yana açılan alt menü. */ sub?: MenuItem[]; off?: boolean; /** Seçili olan. */ on?: boolean; bot?: string; run?: () => void; danger?: boolean; hint?: string; sep?: boolean; colors?: (c?: string) => void }
 export interface Canv { doc: CanvasDoc; undo: string[]; redo: string[]; /** Diskteki son bilinen hali; birleştirme buna göre yapılır. */ base: string }
 interface Recent { path: string; status: string; ts: number; last: string }
 interface S {
@@ -15,13 +15,14 @@ interface S {
   canv: Record<string, Canv>; focus: Record<string, FocusDoc>; providers: ProviderInfo[]; models: Partial<Record<Provider, ModelInfo[]>>
   sel: string[]; toast: { text: string; act?: { label: string; run: () => void } } | null; menu: { x: number; y: number; items: MenuItem[] } | null
   palette: boolean; prefs: boolean; ask: { title: string; value: string; multi?: boolean; color?: boolean; /** Boş bırakılabilir. */ bare?: boolean; ok: string; run: (v: string) => void } | null
+  /** Küçük penceredeki Yardımcı sohbetinin yolu. */ helper: string
   /** Okunamayan dosyalar ve nedeni. */ bad: Record<string, string>
   /** Kurulum penceresi açık olan yapay zekâ. */ kur: Provider | null
   dock: boolean; dockKind: 'term' | 'web' | 'files' | 'helper' | `mod:${string}`; /** Ajanların açtığı sayfalar ve yan panelde seçili olan; boşsa kullanıcının kendi sayfası. */ webs: string[]; webOf: string; file: { of: string; path: string; line?: number } | null; fill: { path: string; text: string } | null; page: string; past: string | null; zoom: string | null; zooms: string[]; sure: { title: string; detail?: string; ok: string; run: () => void } | null; skillsN: number; side: boolean; diff: { path: string; msg: string; file: string } | null; review: string | null; /** GitHub'a gönderme penceresi. */ gonder: { chat: string; title?: string; body?: string } | null; goto: { path: string; near?: string; n: number } | null; /** Aramada bulunan ileti; sohbet oraya kayar. */ spot: { path: string; msg: string } | null; /** Kenar çubuğunda birlikte seçilen dosyalar. */ rows: string[]; /** Bilgisayar pilde ve tasarruf açık. */ saving: boolean; edited: Record<string, number>
 }
 export const useS = create<S>(() => ({
   settings: null as unknown as Settings, tree: [], paths: new Set(), stat: {}, chats: {}, recent: [], flows: {}, canv: {}, focus: {}, providers: [], models: {}, sel: [], toast: null, menu: null,
-  palette: false, prefs: false, kur: null, ask: null, dock: false, dockKind: 'term', webs: [], webOf: '', file: null, fill: null, page: 'ai', past: null, zoom: null, zooms: [], sure: null, bad: {}, skillsN: 0, side: true, diff: null, review: null, gonder: null, goto: null, spot: null, rows: [], saving: false, edited: {}
+  helper: '', palette: false, prefs: false, kur: null, ask: null, dock: false, dockKind: 'term', webs: [], webOf: '', file: null, fill: null, page: 'ai', past: null, zoom: null, zooms: [], sure: null, bad: {}, skillsN: 0, side: true, diff: null, review: null, gonder: null, goto: null, spot: null, rows: [], saving: false, edited: {}
 }))
 const set = useS.setState
 export const get = useS.getState
@@ -67,6 +68,11 @@ export const savePdf = async (name: string, md: string) => {
   const f = await attempt(api.pdf(name, renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [gfm], components: { img: ({ alt }: { alt?: string }) => createElement('em', null, `[${alt || 'resim'}]`) } }, md)))); if (f) toast('PDF kaydedildi')
 }
 export const chatPdf = async (path: string) => { const c = await attempt(api.chat.open(path, true)); if (!c) return; await savePdf(baseOf(path), `# ${baseOf(path)}\n\n` + c.doc.messages.map((m) => { const t = m.parts.filter((p) => p.t === 'text').map((p) => p.text).join('\n\n'); return t.trim() ? `**${m.role === 'user' ? 'Sen' : 'Cevap'}** · ${new Date(m.ts).toLocaleString(LOC)}\n\n${t}` : '' }).filter(Boolean).join('\n\n---\n\n')) }
+/** Yapay zekânın ekranda yaptıkları: sekme, yan yana görünüm, paneller, ayar sayfası. */
+const onScreen = (is: string, path?: string, what?: string) => {
+  if (is === 'sekme_ac' && path) openTab(path); else if (is === 'sekme_kapat' && path) closeTab(path); else if (is === 'yan_yana' && path) openTab(path, true); else if (is === 'tek_ekran') void patchSettings({ split: undefined })
+  else if (is === 'yan_panel') set(what === 'kapat' ? { dock: false } : { dock: true, dockKind: what as 'files' }); else if (is === 'kenar_cubugu') set({ side: what !== 'kapat' }); else if (is === 'ayar_sayfasi') prefsAt(what!); else if (is === 'ana_sayfa') openTab('ana:'); else if (is === 'gun_ozeti') openTab('gun:')
+}
 export const prefsAt = (page: string) => set({ prefs: true, page })
 /** Bakılan yerin çalışma klasörünü belirleyen dosya: seçili sohbet, açık sohbet ya da klasör. */
 export const here = () => { const s = get(), a = s.settings.active; if (!a || isPage(a)) return 'x'; if (a.endsWith('.canvas')) { const n = s.canv[a]?.doc.nodes.find((x) => x.id === s.sel[0] && x.file?.endsWith('.chat')); if (n) return n.file! } return a }
@@ -75,6 +81,26 @@ export const fillChat = (path: string, text: string) => set({ fill: { path, text
 
 /** İkinci pencerede sekmeler yalnız o pencerenindir, kaydedilmez. */
 export const alone = decodeURIComponent(location.hash.slice(1))
+/** Küçük Yardımcı penceresi: yalnız sohbeti çizer; sekme, dosya, ayar ve geçmiş ana pencerede açılır. */
+const small = alone === 'yardimci:'
+const hand = (job: QuickJob) => void attempt(api.quick('main', job))
+// Her adım durumu temizler ve bu dinleyiciyi yeniden çağırır; bu yüzden bir seferde tek iş devredilir.
+if (small) useS.subscribe((s) => {
+  if (s.prefs) { set({ prefs: false }); hand({ is: 'ayar', page: s.page }) }
+  else if (s.past) { set({ past: null }); hand({ is: 'gecmis', path: s.past }) }
+  else if (s.kur) { set({ kur: null }); hand({ is: 'kur', id: s.kur }) }
+  else if (s.gonder) { set({ gonder: null }); hand({ is: 'gonder', path: s.gonder.chat }) }
+  else if (s.dock) { set({ dock: false, file: null }); if (s.dockKind === 'files' && s.file) hand({ is: 'dosya', ...s.file }) }
+})
+/** Küçük pencereden gelen iş; ana pencerede yapılır. */
+const onJob = (j: QuickJob) => {
+  if (j.is === 'ayar') return prefsAt(j.page)
+  if (j.is === 'kur') return set({ kur: j.id })
+  set({ prefs: false })
+  if (j.is === 'dosya') return set({ dock: true, dockKind: 'files', file: { of: j.of, path: j.path, line: j.line } })
+  if (j.is === 'sekme') { if (j.text && !drafts.get(j.path)) draft(j.path, j.text); openTab(j.path, j.right) }
+  else if (j.is === 'goster') reveal(j.path); else if (j.is === 'gecmis') set({ past: j.path }); else set({ gonder: { chat: j.path } })
+}
 /** Ajan için resmi alınan görünmez pencere; dolu ise tuvalde yalnız o karta bakılır. */
 export const looking = (window as unknown as { bakis?: string }).bakis
 if (looking !== undefined) document.documentElement.classList.add('bakis')
@@ -164,6 +190,8 @@ export const focusOn = async (dir: string, items: string[]) => {
 
 // --- sekmeler
 export const openTab = (path: string, right = false) => {
+  // Küçük pencerede kendi sohbeti zaten açıktır; gerisi ana pencerenin sekmesidir.
+  if (small) return path === get().helper ? undefined : hand({ is: 'sekme', path, right, text: changed.has(path) ? drafts.get(path) : undefined })
   const s = get().settings, tabs = s.tabs.includes(path) ? s.tabs : [...s.tabs, path]
   set({ sel: [] })
   if (right) void patchSettings({ tabs, split: path, active: s.active === path ? tabs.find((t) => t !== path) : s.active })
@@ -175,10 +203,11 @@ export const closeTab = (path: string) => {
   closed.push(path)
   void patchSettings({ tabs, active: s.active === path ? tabs[Math.min(i, tabs.length - 1)] : s.active, split: s.split === path ? undefined : s.split })
 }
-export const reopen = () => { const all = new Set(flat(get().tree).map((e) => e.path)); let p; while ((p = closed.pop())) if (all.has(p) || isPage(p)) return openTab(p) }
+export const reopen = () => { const all = new Set(flat(get().tree).map((e) => e.path)); let p; while ((p = closed.pop())) if (all.has(p) || isPage(p)) return openTab(p); toast('Kapanan sekme yok') }
 
 /** Dosyayı kullanıcının son gördüğü yerde gösterir: açık tuvalde varsa orada, yoksa kendi sekmesinde. */
 export const reveal = (path: string) => {
+  if (small) return path === get().helper ? undefined : hand({ is: 'goster', path })
   const a = get().settings.active
   for (const c of [a, ...get().settings.tabs]) if (c?.endsWith('.canvas')) { const n = get().canv[c]?.doc.nodes.find((x) => x.file === path); if (n) { openTab(c); set({ sel: [n.id], goto: { path, n: Date.now() } }); return } }
   openTab(path)
@@ -249,10 +278,12 @@ export const boot = async () => {
       const s = get().settings, next = { tabs: s.tabs.map(fix), active: s.active && fix(s.active), split: s.split && fix(s.split), views: keys(s.views), ...(s.order ? { order: Object.fromEntries(Object.entries(s.order).map(([d, l]) => [fix(d), d === dirOf(e.from) && d === dirOf(e.to) ? l.map((x) => (x === e.from.split('/').pop() ? e.to.split('/').pop()! : x)) : l])) } : {}) }
       for (const k of Object.keys(get().chats)) if (fix(k) !== k) { keyOfPath.set(fix(k), sameKey(k)); keyOfPath.set(k, `${k}#${++keyN}`) }
       const canv = Object.fromEntries(Object.entries(keys(get().canv)).map(([k, c]) => [k, c.doc.nodes.some((n) => n.file && fix(n.file) !== n.file) ? { ...c, doc: { ...c.doc, nodes: c.doc.nodes.map((n) => (n.file ? { ...n, file: fix(n.file) } : n)) } } : c]))
-      set((s) => ({ settings: { ...s.settings, ...next }, chats: Object.fromEntries(Object.entries(s.chats).map(([k, v]) => [fix(k), { ...v, path: fix(k) }])), canv, focus: keys(s.focus), stat: keys(s.stat), paths: new Set([...s.paths].map(fix)) })); for (const [k, v] of [...held]) if (fix(k) !== k) { held.delete(k); held.set(fix(k), v) }
+      set((s) => ({ settings: { ...s.settings, ...next }, chats: Object.fromEntries(Object.entries(s.chats).map(([k, v]) => [fix(k), { ...v, path: fix(k) }])), canv, helper: fix(s.helper), focus: keys(s.focus), stat: keys(s.stat), paths: new Set([...s.paths].map(fix)) })); for (const [k, v] of [...held]) if (fix(k) !== k) { held.delete(k); held.set(fix(k), v) }
       for (const k of late) void persist(fix(k))
       void patchSettings(next)
     } else if (e.type === 'flow') set((s) => ({ flows: { ...s.flows, [e.state.key]: e.state } }))
+    else if (e.type === 'ekran') { if (!alone) void refresh().then(() => onScreen(e.is, e.path, e.what)) }
+    else if (e.type === 'is') { if (!alone) void refresh().catch(() => {}).then(() => onJob(e.job)) }
     else if (e.type === 'goto' && e.near) { if (!alone) set({ goto: { path: e.path, near: e.near, n: Date.now() } }) }
     else if (e.type === 'goto') { if (!alone) void refresh().then(() => (e.focus ? openTab(e.path) : reveal(e.path))) }
     else if (e.type === 'web') {

@@ -28,6 +28,7 @@ A free workspace for people who work with more than one AI agent at a time. For 
 | Part | What it does |
 |---|---|
 | **Canvas** | Chats, notes, web pages, terminals, sketches, images and live folders as cards. Groups, arrows, ready-made layouts |
+| **Project files on the canvas** | Put a folder or a code file next to the chat, edit it there and watch it change. Right-click to show it in its folder, open it in your editor, rename or copy it |
 | **Flows** | Arrows pass a reply on. Reviewer steps, a separate path for when something fails, a manager that hands out work, schedules, and limits on rounds, time and tokens |
 | **Task board** | Write jobs as cards and drop them on an agent. Open GitHub issues can become tasks, and finished work goes back as a pull request after you have seen it |
 | **Race** | The same job for two to four agents in separate copies. Compare file by file and keep one |
@@ -37,9 +38,13 @@ A free workspace for people who work with more than one AI agent at a time. For 
 | **Make anything** | Ask a chat for a game, a tool or a change to the app itself: a panel, a button, a command, another look. It builds it and you use it right there. Mods can be shared as one file |
 | **Move from another app** | Bring skills, MCP servers and APIs from Claude Code, Claude Desktop, Codex, Cursor, VS Code and more. Have an AI check what's missing |
 | **Any model** | Add OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Mistral or any OpenAI-compatible address with your key. Ollama and LM Studio need none. Runs through the Codex app |
-| **Built-in browser** | An agent can open a page, read it and click. It asks before buying, sending or deleting |
-| **Agents that know the app** | A chat can add a card, tidy the canvas, start another chat or read a terminal, within the permission you gave it |
-| **Voice** | Talk instead of typing. Speech is recognised on your computer, and the audio never leaves it |
+| **Built-in browser** | An agent can open a page, read it and click. It asks before buying, sending or deleting, unless its access is Unrestricted |
+| **Your own browser** | For jobs on your accounts, such as posting a video. The agent uploads the file and writes the caption. It asks for each file and before the final button; unless its access is Unrestricted, it also asks for each site. Off until you turn it on |
+| **Agents that know the app** | Say what you want and the chat picks the tools. It adds cards, tidies the canvas, starts other chats, reads a terminal, opens tabs, puts two files side by side, shows a panel or a settings page, all from the inside, so your mouse and keyboard stay yours. Several steps can run in one go, which means fewer round trips and fewer tokens. It stays within the permission you gave it |
+| **Sub-chats** | An agent can split a big job and run up to six sub-chats at once, with any agent you have installed, then collect their answers. It asks you before giving one wider permission than its own |
+| **Open from anywhere** | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> brings up a small Assistant window over whatever you are doing, while TLK Studio is running. <kbd>Esc</kbd> hides it |
+| **Other programs** | Windows only. An agent can press buttons and fill in text fields in your open programs without moving your mouse or typing on your keyboard. It asks for each program. Off until you turn it on |
+| **Voice** | Talk instead of typing, or talk to the Assistant hands-free: it does what you say and reads the answer aloud. Speech is recognised on your computer, and the audio never leaves it |
 | **Phone** | Read chats and answer questions from your phone on the same network |
 | **The rest** | Search across everything, themes, custom shortcuts, usage limits at a glance, English and Turkish |
 
@@ -102,7 +107,9 @@ GitHub Copilot CLI and OpenCode appear in the list too if you have them, and you
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | New chat |
 | <kbd>Ctrl</kbd>+<kbd>J</kbd> | Go to the chat that is waiting for you |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Start or finish dictation |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | Talk to the Assistant, turn it off |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Show files |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open the small Assistant window from any program |
 
 You can change every shortcut in Settings.
 
@@ -111,6 +118,7 @@ You can change every shortcut in Settings.
 - **Agents act on real files.** In *Unrestricted* an agent can run commands without asking. Start with *Ask first*, and keep your project in Git.
 - **The agents are separate products.** Your messages go to Anthropic, OpenAI or Google through their own programs, under their terms and your plan.
 - **Mods run on your computer.** Each one shows what it wants before it is installed, reaches only the sites it named and asks before every new command. Install only files from people you trust. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> turns them all off.
+- **Using other programs has limits.** It works only on Windows and only with programs that allow it; some do not report their buttons at all. Known password managers are never opened or read. Terminals and browser windows can only be looked at, and programs running as administrator cannot be used. You type passwords and card details yourself. What an agent reads in a window goes to that agent's maker, like your messages.
 - **The phone page is not encrypted.** It is off until you turn it on, and it is meant for your home network only. Unrestricted cannot be chosen from a phone.
 - **Voice needs a one-time download.** Up to about 1.3 GB, only when you turn it on. A short sentence takes about half a second on an NVIDIA card and longer without one.
 - **Remote folders do a little less.** Chats in a folder on another machine (over SSH) have no undo and no separate copy. They can use the app's own tools if the server allows port forwarding, and each change asks you first.

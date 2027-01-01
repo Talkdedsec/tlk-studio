@@ -12,8 +12,10 @@ const b64 = (s: string) => Buffer.from(s).toString('base64'), pkg = (files: Reco
 const home = join(base, 'eklentiler'), make = (x: object) => m.put((x as any).id, m.plan({ name: 'Deneme', ...x } as any))
 
 test('paket dışarı yazamaz, beklenmeyen dosya taşıyamaz', () => {
+  // Ortak geçici klasörde başka programın aynı adlı dosyası olabilir; bizim dokunmadığımıza bakılır.
+  const outside = () => { try { return readFileSync(join(tmpdir(), 'a.js'), 'utf8') } catch { return null } }, was = outside()
   for (const f of ['../a.js', 'a/../../b.js', '/etc/a.js', 'C:/a.js', 'a\\..\\b.js', 'calis.exe', 'a.ps1', '.gizli.js', 'a/b/c/d/e/f.js']) expect(() => m.unpack(pkg({ [f]: b64('x') })), f).toThrow()
-  expect(() => m.unpack('{"tlkmod":2,"files":{}}')).toThrow(); expect(existsSync(join(tmpdir(), 'a.js'))).toBe(false)
+  expect(() => m.unpack('{"tlkmod":2,"files":{}}')).toThrow(); expect(outside()).toBe(was)
   const d = m.unpack(pkg({ 'plugin.json': b64('{"id":"iyi-mod","name":"İyi"}'), 'resim/a.png': b64('x') })); expect(m.read(d).name).toBe('İyi'); rmSync(d, { recursive: true })
 })
 test('biçim dışarı çağrı yapamaz, gömülü resim ve yazı tipi serbest', () => {

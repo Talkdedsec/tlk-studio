@@ -39,6 +39,18 @@ test('dışa aktarılan geri açılır, olmayan yere yazınca asılı kalmaz ve 
   writeFileSync(join(dir, 'n.md'), 'merhaba'); const t = join(base, 'cikan.tlkstudio'); await w.exportAll(t); const to = await w.importAll(t); expect(readFileSync(join(dir, to, 'n.md'), 'utf8')).toBe('merhaba'); expect(existsSync(t + '.yarim')).toBe(false)
   await expect(w.exportAll(join(base, 'yok', 'x.tlkstudio'))).rejects.toThrow()
 })
+test('aktarımdan vazgeçilince ya da dosya bozuksa yarım dosya, klasör ve kart verisi kalmaz; ilerleme görünür', async () => {
+  for (let i = 0; i < 60; i++) writeFileSync(join(dir, `c${i}.md`), 'x'.repeat(20000)); writeFileSync(join(dir, 'k.html'), '<b>'); v.cardSet('k.html', { a: 1 })
+  const t = join(base, 'dur.tlkstudio'), kart = () => readdirSync(join(dir, '.atolye', 'kart')).sort(), left = () => readdirSync(join(dir, '.atolye')).filter((x) => x.startsWith('ac-')), was = readdirSync(dir).sort(), data = kart()
+  const until = async (ok: () => boolean) => { while (!ok()) await new Promise((r) => setImmediate(r)) }
+  // Saymada, yazarken ve hemen vazgeçince.
+  for (const at of [() => true, () => !!w.state()?.n, () => !!w.state()?.of && w.state()!.n > 2]) { const p = expect(w.exportAll(t)).rejects.toThrow('Dışa aktarma durduruldu'); expect(w.state()).toMatchObject({ out: true }); await expect(w.exportAll(t)).rejects.toThrow('süren aktarım'); await until(at); w.cancel(); expect(w.state()!.stop).toBe(true); await p; expect(existsSync(t)).toBe(false); expect(existsSync(t + '.yarim')).toBe(false); expect(w.state()).toBeNull() }
+  await w.exportAll(t)
+  for (const at of [() => true, () => w.state()!.n > 40]) { const p = expect(w.importAll(t)).rejects.toThrow('İçe aktarma durduruldu'); await until(at); expect(readdirSync(dir).sort()).toEqual(was); w.cancel(); await p; expect(left()).toEqual([]); expect(kart()).toEqual(data) }
+  const raw = readFileSync(t); writeFileSync(join(base, 'yarisi.tlkstudio'), raw.subarray(0, raw.length - 20)); await expect(w.importAll(join(base, 'yarisi.tlkstudio'))).rejects.toThrow('bozuk'); await expect(w.importAll(join(base, 'hic.tlkstudio'))).rejects.toThrow()
+  expect(readdirSync(dir).sort()).toEqual(was); expect(left()).toEqual([]); expect(kart()).toEqual(data)
+  const to = await w.importAll(t); expect(readdirSync(join(dir, to))).toHaveLength(readdirSync(dir, { withFileTypes: true }).filter((e) => !e.name.startsWith('.') && e.name !== to).length); expect(v.cardGet(`${to}/k.html`)).toEqual({ a: 1 })
+})
 test.runIf(process.platform === 'win32')('kasa yolu gizli Windows yazımlarını ve takılı olmayan diski reddeder', async () => {
   for (const n of ['a.chat::$DATA', 'a.chat.', 'a.chat ', 'C:a.chat']) expect(() => v.abs(n), n).toThrow()
   const { setSettings } = await import('../src/main/settings'); const free = 'QRSTUVWXYZ'.split('').find((x) => !existsSync(x + ':\\'))!

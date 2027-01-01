@@ -69,36 +69,48 @@ export const install = async () => {
   return state()
 }
 export const cancel = () => { stop?.abort() }
-export const remove = async () => { cancel(); close(); await new Promise((r) => setTimeout(r, 400)); rmSync(root(), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); tell(); return state() }
+export const remove = async () => { removing = true; try { cancel(); close(); await new Promise((r) => setTimeout(r, 400)); rmSync(root(), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } finally { removing = false } tell(); return state() }
 
-let run: { p: ChildProcess; url: string } | null = null, up: Promise<string> | null = null, idle: NodeJS.Timeout | undefined, gen = 0
+let run: { p: ChildProcess; url: string; gpu: boolean } | null = null, up: Promise<string> | null = null, idle: NodeJS.Timeout | undefined, gen = 0, stops = 0, removing = false, turn: Promise<unknown> = Promise.resolve()
+/** Ekran kartını oyun gibi bir program doldurduysa çeviri takılır; bu ana kadar işlemcide çalışılır. */
+let cpuTill = 0
 const pidFile = () => join(root(), 'pid')
 /** Program çökerse açıkta kalan çalıştırıcı bir sonraki kullanımda kapanır; ada da bakılır ki başka programa dokunulmasın. */
 const orphan = () => new Promise<void>((ok) => { let id = ''; try { id = readFileSync(pidFile(), 'utf8') } catch { return ok() } rmSync(pidFile(), { force: true }); if (!/^\d+$/.test(id)) return ok(); if (!WIN) return void execFile('ps', ['-p', id, '-o', 'comm='], (_e, o) => { if (/whisper-server/.test(String(o))) try { process.kill(+id) } catch { /* kapanmış */ } ok() }); execFile(sys('taskkill.exe'), ['/F', '/FI', `PID eq ${id}`, '/FI', 'IMAGENAME eq whisper-server.exe'], { windowsHide: true }, () => ok()) })
 const free = () => new Promise<number>((ok, no) => { const s = createServer().once('error', no).listen(0, '127.0.0.1', () => { const a = s.address(); s.close(() => ok((a as { port: number }).port)) }) })
-export const close = () => { gen++; clearTimeout(idle); const r = run; run = null; up = null; if (r) { r.p.kill(); rmSync(pidFile(), { force: true }) } }
+/** Kullanıcı kapatınca ya da kaldırınca yarım iş yeniden başlatılmaz. */
+export const close = () => { stops++; kill() }
+const kill = () => { gen++; clearTimeout(idle); const r = run; run = null; up = null; if (r) { r.p.kill(); rmSync(pidFile(), { force: true }) } }
 const begin = async () => {
-  const mine = gen; await orphan(); const port = await free(), path = '/' + randomBytes(16).toString('hex'), gpu = kind() === 'gpu'
+  const mine = gen; await orphan(); const port = await free(), path = '/' + randomBytes(16).toString('hex'), gpu = kind() === 'gpu' && Date.now() >= cpuTill
   if (mine !== gen) throw new Error('Sesle yazma kapatıldı')
-  const p = spawn(exe(), ['-m', model(), '--host', '127.0.0.1', '--port', String(port), '--request-path', path, '-nt', ...(gpu ? ['-bs', '5'] : ['-bs', '1', '-bo', '1', '-t', '8'])], { cwd: WIN ? join(root(), kind(), 'Release') : root(), windowsHide: true, stdio: 'ignore' })
-  const r = run = { p, url: `http://127.0.0.1:${port}${path}` }; let dead = false
+  const p = spawn(exe(), ['-m', model(), '--host', '127.0.0.1', '--port', String(port), '--request-path', path, '-nt', ...(gpu ? ['-bs', '5'] : [...(kind() === 'gpu' ? ['-ng'] : []), '-bs', '1', '-bo', '1', '-t', '8'])], { cwd: WIN ? join(root(), kind(), 'Release') : root(), windowsHide: true, stdio: 'ignore' })
+  const r = run = { p, url: `http://127.0.0.1:${port}${path}`, gpu }; let dead = false
   const end = () => { dead = true; if (run === r) { run = null; up = null } }; p.once('exit', end); p.once('error', end)
   if (p.pid) writeFileSync(pidFile(), String(p.pid))
   for (let i = 0; i < 300; i++) { if (dead) throw new Error('Sesle yazma başlatılamadı'); try { await fetch(r.url + '/'); return r.url } catch { await new Promise((x) => setTimeout(x, 100)) } }
-  close(); throw new Error('Sesle yazma başlatılamadı')
+  kill(); throw new Error('Sesle yazma başlatılamadı')
 }
 /** Mikrofon açılırken çağrılır; söz bitene kadar model hazır olur. */
-export const warm = async () => { if (!ready()) throw new Error('Sesle yazma kurulu değil'); clearTimeout(idle); idle = setTimeout(close, 300000); return (up ??= begin().catch((e) => { up = null; throw e })) }
+export const warm = async () => { if (!ready() || removing) throw new Error('Sesle yazma kurulu değil'); clearTimeout(idle); idle = setTimeout(kill, 300000); if (up) return up; const mine: Promise<string> = up = begin().catch((e) => { if (up === mine) up = null; throw e }); return mine }
 
 const WORDS = 'TLK Studio, GitHub, commit, pull request, React, useEffect, TypeScript, API, env, Docker, container, log, dashboard, Claude, Codex, Gemini, migration, backend, frontend, JSON, status.'
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 /** Sessizlikte model ipucu listesini ya da altyazı imzasını uydurabilir; bunlar yazılmaz. */
 export const tidy = (s: string) => { const t = s.replace(/\s+/g, ' ').trim(), p = plain(t); return !p || (p.split(' ').length > 2 && plain(WORDS).includes(p)) || /^(altyazı|izlediğiniz için teşekkür|abone olmayı|thanks for watching|subtitles by|transcribed by)/.test(p) || /^[[(].*[\])]$/.test(t) ? '' : t }
-export const hear = async (wav: ArrayBuffer): Promise<string> => {
+/** Sesler sırayla çevrilir: biri için yeniden başlayan çalıştırıcı ötekinin işini kesmez. */
+export const hear = (wav: ArrayBuffer): Promise<string> => { const n = stops, r = turn.then(() => { if (n !== stops) throw new Error('Sesle yazma kapatıldı'); return write(wav) }); turn = r.catch(() => {}); return r }
+const write = async (wav: ArrayBuffer): Promise<string> => {
   if (!(wav instanceof ArrayBuffer) || wav.byteLength < 45 || wav.byteLength > 32000 * 900 + 44) throw new Error('Kayıt okunamadı')
-  const url = await warm(), f = new FormData(), s = getSettings()
-  f.set('file', new Blob([wav], { type: 'audio/wav' }), 'ses.wav'); f.set('language', s.voice ?? (EN ? 'en' : 'tr')); f.set('response_format', 'json'); f.set('temperature', '0'); f.set('prompt', WORDS)
-  clearTimeout(idle)
-  try { const r = await fetch(url + '/inference', { method: 'POST', body: f, signal: AbortSignal.timeout(600000) }), j = await r.json() as { text?: string }; if (!r.ok || typeof j.text !== 'string') throw 0; return tidy(j.text) }
-  catch { throw new Error('Ses yazıya çevrilemedi. Yeniden dene.') } finally { clearTimeout(idle); if (run) idle = setTimeout(close, 300000) }
+  const f = new FormData(), s = getSettings(), sec = (wav.byteLength - 44) / 32000
+  f.set('file', new Blob([wav], { type: 'audio/wav' }), 'ses.wav'); f.set('language', s.voice ?? (EN ? 'en' : 'tr')); f.set('response_format', 'json'); f.set('temperature', '0'); if (sec > 4) f.set('prompt', WORDS) // kısa sözü ipucu listesi bozuyor
+  const go = async (ms: number) => { const url = await warm(); clearTimeout(idle); const r = await fetch(url + '/inference', { method: 'POST', body: f, signal: AbortSignal.timeout(ms) }), j = await r.json() as { text?: string }; if (!r.ok || typeof j.text !== 'string') throw 0; return tidy(j.text) }
+  // İşlemcide kısa söz için modele kısa pencere verilir; tam pencere aynı sonucu kat kat yavaş verir.
+  const calm = () => { if (sec < 25) f.set('audio_ctx', String(Math.max(400, Math.ceil(sec * 50) + 100))); return go(600000) }
+  const was = stops
+  try {
+    const cpu = kind() !== 'gpu' || Date.now() < cpuTill; if (run && run.gpu === cpu) kill()
+    if (cpu) return await calm()
+    try { return await go(8000 + sec * 1000) } catch { if (was !== stops || !ready()) throw 0; kill(); cpuTill = Date.now() + 600000; return await calm() }
+  } catch { throw new Error('Ses yazıya çevrilemedi. Yeniden dene.') } finally { clearTimeout(idle); if (run) idle = setTimeout(kill, 300000) }
 }

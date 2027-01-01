@@ -13,7 +13,7 @@ const store = (cwd: string) => join(app.getPath('userData'), 'checkpoints', crea
 const git = (cwd: string, args: string[], ms = 20000, buf = false) =>
   new Promise<string>((ok, no) =>
     execFile('git', ['--git-dir', store(cwd), '--work-tree', cwd, '-c', 'core.autocrlf=false', '-c', 'core.longpaths=true', '-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', ...args],
-      { cwd, timeout: ms, maxBuffer: 64e6, windowsHide: true, encoding: buf ? 'latin1' : 'utf8' }, (e, o) => (e ? no(e) : ok(String(o)))))
+      { cwd, timeout: ms, maxBuffer: 64e6, windowsHide: true, encoding: buf ? 'latin1' : 'utf8' }, (e, o) => (e ? no(new Error('Değişiklik kaydı okunamadı', { cause: e })) : ok(String(o)))))
 
 /** Kasa, ev klasörü, disk kökü ve kullanıcı ana klasörlerinde kopya alınmaz. */
 const allowed = (cwd: string) => {

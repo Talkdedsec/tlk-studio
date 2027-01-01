@@ -29,7 +29,7 @@ export const isBack = (edges: CanvasEdge[], e: CanvasEdge) => {
 }
 
 /** İş taşımayan, yalnız gösterilen kart. */
-export const isSource = (n: CanvasNode) => n.type === 'link' || /\.(sketch|png|jpe?g|gif|webp|svg)$/i.test(n.file ?? '')
+export const isSource = (n: CanvasNode) => n.type === 'link' || !!n.atolye?.disk || /\.(sketch|png|jpe?g|gif|webp|svg)$/i.test(n.file ?? '')
 /** Kaynak gibi görünen ama içeri ok alan web kartı iş yapar: sayfayı okuyup sonraki karta geçirir. */
 export const isPage = (n: CanvasNode, edges: CanvasEdge[]) => n.type === 'link' && edges.some((e) => e.toNode === n.id) && edges.some((e) => e.fromNode === n.id)
 /** Yalnız hata okuyla çağrılan kartlar: akış onlarla başlamaz, geri verdikleri iş de başlangıcı bozmaz. */

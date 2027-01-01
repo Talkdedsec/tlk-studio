@@ -28,6 +28,7 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 | Bölüm | Ne yapar |
 |---|---|
 | **Tuval** | Sohbet, not, web sayfası, terminal, çizim, resim ve canlı klasör kartları. Çerçeveler, oklar, hazır masalar |
+| **Proje dosyaları tuvalde** | Klasörü ya da kod dosyasını sohbetin yanına koy, orada düzenle, değiştikçe gör. Sağ tıkla dosyanın konumunu göster, düzenleyicide aç, adını değiştir ya da kopyala |
 | **Akışlar** | Oklar cevabı sonrakine taşır. Denetleyen adım, hata olunca izlenecek ayrı yol, iş dağıtan şef, zamanlama; tur, süre ve token sınırı |
 | **Görev panosu** | İşleri kart olarak yaz, bir yapay zekânın üstüne bırak. GitHub’daki açık sorun kayıtları göreve döner; biten işi gördükten sonra birleştirme isteği (pull request) olarak gönderirsin |
 | **Yarış** | Aynı işi iki ila dört yapay zekâya ayrı kopyalarda yaptır. Dosya dosya karşılaştır, birini al |
@@ -37,9 +38,13 @@ Aynı anda birden çok yapay zekâyla çalışanlar için ücretsiz çalışma a
 | **İstediğini yaptır** | Sohbete bir oyun, araç ya da programın kendisinde bir değişiklik söyle: panel, düğme, komut, başka bir görünüm. Yapar, orada kullanırsın. Modlar tek dosya olarak paylaşılır |
 | **Başka programdan geçiş** | Claude Code, Claude Desktop, Codex, Cursor, VS Code ve başkalarındaki becerileri, MCP bağlantılarını ve API’leri getir. Neyin eksik olduğunu bir yapay zekâya incelet |
 | **İstediğin model** | Anahtarını yazıp OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Mistral ya da OpenAI uyumlu başka bir adres ekle. Ollama ve LM Studio anahtar istemez. Codex programı üzerinden çalışır |
-| **Yerleşik tarayıcı** | Yapay zekâ sayfayı açar, okur, tıklar. Satın almadan, göndermeden ve silmeden önce sorar |
-| **Programı tanıyan sohbetler** | Verdiğin yetki içinde kart ekler, tuvali düzenler, başka sohbet başlatır, terminali okur |
-| **Ses** | Yazmak yerine konuş. Ses bilgisayarında tanınır, dışarı çıkmaz |
+| **Yerleşik tarayıcı** | Yapay zekâ sayfayı açar, okur, tıklar. Yetkisi Sınırsız değilse satın almadan, göndermeden ve silmeden önce sorar |
+| **Kendi tarayıcın** | Video paylaşmak gibi, hesabınla yapılan işler için. Yapay zekâ dosyayı yükler, açıklamayı yazar. Her dosya ve son düğme için sorar; yetkisi Sınırsız değilse her site için de. Sen açana kadar kapalıdır |
+| **Programı tanıyan sohbetler** | Ne istediğini söyle, aracı sohbet seçer. Kart ekler, tuvali düzenler, başka sohbet başlatır, terminali okur, sekme açar, iki dosyayı yan yana koyar, paneli ya da ayar sayfasını gösterir. Programı içeriden kullanır; faren ve klavyen sende kalır. Birkaç adımı tek seferde yapabilir, böylece daha az gidip gelir ve daha az token harcar. Verdiğin yetkiyi aşmaz |
+| **Alt sohbetler** | Yapay zekâ büyük işi parçalara böler, kurulu yapay zekâlardan herhangi biriyle en çok altı alt sohbeti aynı anda çalıştırır, cevaplarını toplar. Birine kendininkinden geniş yetki verecekse önce sana sorar |
+| **Her yerden aç** | TLK Studio açıkken <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Boşluk</kbd>, hangi programda olursan ol küçük Yardımcı penceresini getirir. <kbd>Esc</kbd> gizler |
+| **Başka programlar** | Yalnız Windows’ta. Yapay zekâ, açık programlarındaki düğmelere basar, yazı alanlarını doldurur; fareni ve klavyeni oynatmaz. Her program için sorar. Sen açana kadar kapalıdır |
+| **Ses** | Yazmak yerine konuş ya da Yardımcı’yla ellerini kullanmadan konuş: söylediğini yapar, cevabı sesli okur. Ses bilgisayarında tanınır, dışarı çıkmaz |
 | **Telefon** | Aynı ağdaki telefonundan sohbetleri oku, soruları cevapla |
 | **Gerisi** | Her şeyde arama, temalar, değiştirilebilir kısayollar, kalan hakkın, Türkçe ve İngilizce |
 
@@ -102,7 +107,9 @@ GitHub Copilot CLI ve OpenCode kuruluysa listede çıkar. [Agent Client Protocol
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | Yeni sohbet |
 | <kbd>Ctrl</kbd>+<kbd>J</kbd> | Seni bekleyen sohbete git |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Sesle yazmayı başlat ya da bitir |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | Yardımcı’yla sesle konuş, kapat |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Dosyaları göster |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Boşluk</kbd> | Küçük Yardımcı penceresini her programdan aç |
 
 Bütün kısayolları Ayarlar’dan değiştirebilirsin.
 
@@ -111,6 +118,7 @@ Bütün kısayolları Ayarlar’dan değiştirebilirsin.
 - **Yapay zekâlar gerçek dosyalarda çalışır.** *Sınırsız* ayarlı sohbet komutları sormadan çalıştırabilir. *Önce sor* ile başla, projeni Git’te tut.
 - **Yapay zekâlar ayrı ürünlerdir.** İletilerin, kendi programları üzerinden Anthropic, OpenAI ya da Google’a gider; onların koşulları ve senin üyeliğin geçerlidir.
 - **Modlar bilgisayarında çalışır.** Her mod kurulmadan önce ne istediğini gösterir, yalnız bildirdiği sitelere bağlanır, her yeni komutu sorar. Yalnız güvendiğin kişinin dosyasını kur. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> hepsini kapatır.
+- **Başka programları kullanmanın sınırları vardır.** Yalnız Windows’ta ve yalnız izin veren programlarda çalışır; bazıları düğmelerini hiç bildirmez. Bilinen şifre kasaları hiç açılmaz ve okunmaz. Terminal ve tarayıcı pencerelerine yalnız bakılabilir, yönetici olarak çalışan programlar kullanılamaz. Şifre ve kart bilgilerini sen yazarsın. Yapay zekânın pencerede okudukları, iletilerin gibi onun şirketine gider.
 - **Telefon sayfası şifreli değildir.** Sen açana kadar kapalıdır, yalnız ev ağın içindir. Telefondan Sınırsız seçilemez.
 - **Sesle yazma için bir kez dosya iner.** Yalnız sen açarsan, en çok 1,3 GB kadar. NVIDIA kartla kısa bir cümle yarım saniye kadar sürer, kart yoksa daha uzun.
 - **Uzak klasörlerde bazı özellikler yoktur.** Başka bir makinedeki (SSH) klasörde çalışan sohbetlerde geri alma ve ayrı kopya yoktur. Sunucu bağlantı noktası yönlendirmeye izin veriyorsa programın araçlarını kullanabilirler, her değişikliği önce sana sorarlar.

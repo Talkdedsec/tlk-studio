@@ -22,6 +22,10 @@ const flat = async (b: Blob) => { const a = new AudioContext(); try { const s = 
 
 const MAX = 600
 let busy: (() => void) | null = null
+/** Mikrofonu aynı anda tek iş kullanır. */
+export const takeMic = () => { if (busy) return false; busy = () => {}; return true }
+export const freeMic = () => { busy = null }
+export const noMic = (e: unknown) => toast((e as Error).name === 'NotFoundError' ? 'Mikrofon bulunamadı' : MAC ? 'Mikrofon açılamadı. Sistem Ayarları > Gizlilik ve Güvenlik > Mikrofon iznine bak.' : WINDOWS ? 'Mikrofon açılamadı. Windows ayarlarında Gizlilik > Mikrofon iznine bak.' : 'Mikrofon açılamadı. Sistemin mikrofon iznine bak.')
 export const VoiceButton = ({ say, late }: { say: (text: string) => void; /** Kayıt sürerken ekran kapandıysa yazı buraya gider. */ late: (text: string) => void }) => {
   const s = useVoiceState(), [on, setOn] = useState<'' | 'rec' | 'text'>(''), [sec, setSec] = useState(0), dot = useRef<HTMLSpanElement>(null), rec = useRef<{ end: (keep: boolean) => void } | null>(null), alive = useRef(true), last = useRef({ say, late }); last.current = { say, late }
   useEffect(() => { alive.current = true; return () => { alive.current = false; rec.current?.end(true) } }, [])
@@ -30,14 +34,14 @@ export const VoiceButton = ({ say, late }: { say: (text: string) => void; /** Ka
     if (!s) return; if (!s.able) return void api.copy(s.tool ?? '').then(() => toast(`Önce terminalde şunu çalıştır (kopyalandı): ${s.tool}`))
     if (s.got !== null) return sure('İndirme durdurulsun mu?', 'Durdur', () => void api.voice.cancel())
     if (!s.ready) return askVoice(s)
-    if (busy) return toast('Başka bir sohbette kayıt sürüyor')
+    if (busy) return toast('Mikrofon başka bir sohbette açık')
     let gone = false; busy = () => {}; setOn('rec'); setSec(0); rec.current = { end: () => { gone = true } }
     let m: MediaStream
     try { m = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) }
-    catch (e) { busy = null; rec.current = null; setOn(''); return toast((e as Error).name === 'NotFoundError' ? 'Mikrofon bulunamadı' : MAC ? 'Mikrofon açılamadı. Sistem Ayarları > Gizlilik ve Güvenlik > Mikrofon iznine bak.' : WINDOWS ? 'Mikrofon açılamadı. Windows ayarlarında Gizlilik > Mikrofon iznine bak.' : 'Mikrofon açılamadı. Sistemin mikrofon iznine bak.') }
+    catch (e) { busy = null; rec.current = null; setOn(''); return noMic(e) }
     if (gone || !alive.current) { m.getTracks().forEach((t) => t.stop()); busy = null; rec.current = null; if (alive.current) setOn(''); return }
     void api.voice.warm().catch(() => {})
-    const r = new MediaRecorder(m), parts: Blob[] = [], a = new AudioContext(), an = a.createAnalyser(), buf = new Float32Array(an.fftSize), t0 = Date.now(); let keep = false; a.createMediaStreamSource(m).connect(an)
+    const r = new MediaRecorder(m), parts: Blob[] = [], a = new AudioContext(), an = a.createAnalyser(), buf = new Float32Array(an.fftSize), t0 = Date.now(); let keep = true; a.createMediaStreamSource(m).connect(an)
     const tick = setInterval(() => { an.getFloatTimeDomainData(buf); let e = 0; for (const x of buf) e += x * x; if (dot.current) dot.current.style.transform = `scale(${1 + Math.min(1, Math.sqrt(e / buf.length) * 8)})`; const n = Math.floor((Date.now() - t0) / 1000); setSec(n); if (n >= MAX) rec.current?.end(true) }, 100)
     r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
     r.onstop = async () => {
@@ -47,6 +51,8 @@ export const VoiceButton = ({ say, late }: { say: (text: string) => void; /** Ka
       try { const d = await flat(new Blob(parts, { type: r.mimeType })); if (d.length < 4800 || loud(d) < 0.006) { toast('Ses duyulmadı. Mikrofonunu denetle.'); return } const x = await api.voice.hear(wavOf(d)); if (x) { if (alive.current) last.current.say(x); else { last.current.late(x); toast('Söylediğin ileti taslağına eklendi') } } else toast('Söylediğin anlaşılamadı') }
       catch (e) { toast(String((e as Error).message ?? e).replace(/^Error invoking.*?Error: /, '')) } finally { if (alive.current) setOn('') }
     }
+    // Mikrofon koparsa kayıt kendiliğinden biter; söylenen atılmaz, yazıya çevrilir.
+    m.getAudioTracks()[0].onended = () => toast('Mikrofon bağlantısı koptu; söylediğin yazıya çevriliyor')
     rec.current = { end: (k) => { if (r.state === 'inactive') return; keep = k; r.stop() } }; r.start()
   }
   const down = s?.got != null && s.size > 0 ? Math.floor(100 * s.got / s.size) : null

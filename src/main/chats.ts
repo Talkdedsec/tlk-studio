@@ -5,6 +5,7 @@ import type { AgentEvent, Agent } from './agents/base'
 import type { ChatDoc, ChatPatch, ChatState, ChatStatus, Decision, Later, Message, Past, Question, Step } from '@shared/types'
 import { baseOf, dirOf, id, plain } from '@shared/canvas'
 import { known, maker } from './agents'
+import { which } from './agents/base'
 import { codexLimits, codexPast, codexRead, restCodex } from './agents/codex'
 import { claudePast, claudeRead, clean } from './past'
 import { isRemote } from './place'
@@ -32,9 +33,13 @@ const onDone: Done[] = []
 /** Bilerek durdurulan ya da sıradan çıkarılan iş; hata sayılmaz. */
 export const STOPPED = 'Durduruldu', PULLED = 'İleti sıradan çıkarıldı'
 export const whenDone = (f: Done) => { onDone.push(f) }
+/** Tur kesildi. all: kullanıcı durdurdu, açtığı işler de durur; değilse yalnız süren araç çağrıları bırakılır. */
+type Halt = (path: string, all: boolean) => void
+const onHalt: Halt[] = []
+export const whenHalted = (f: Halt) => { onHalt.push(f) }
 
 export const newDoc = (p: Partial<ChatDoc> = {}): ChatDoc => { const s = getSettings(), provider = p.provider ?? s.provider; return { v: 1, provider, model: s.models[provider], permission: s.permission, sessions: {}, messages: [], ...p } }
-const parse = (raw: string): ChatDoc => { const d = JSON.parse(raw || '{}'); const x = newDoc(d); x.messages = Array.isArray(d.messages) ? d.messages : []; x.sessions ??= {}; if (!known(x.provider)) x.provider = getSettings().provider; if (!['full', 'auto', 'edits', 'ask', 'read'].includes(x.permission)) x.permission = 'ask'; return x }
+const parse = (raw: string): ChatDoc => { const d = JSON.parse(raw || '{}'); const x = newDoc(d); x.messages = Array.isArray(d.messages) ? d.messages : []; x.sessions ??= {}; if (!known(x.provider)) x.provider = getSettings().provider; if (!(Number.isInteger(x.level) && x.level! > 0)) delete x.level; if (!['full', 'auto', 'edits', 'ask', 'read'].includes(x.permission)) x.permission = 'ask'; return x }
 
 const where = (path: string, d: ChatDoc) => d.cwd ?? (d.role === 'yardimci' ? helperDir() : vault.workdir(path))
 /** Dosyanın çalıştığı klasör: sohbetse kendi klasörü, değilse üstündeki bağlı klasör. */
@@ -170,12 +175,14 @@ const wiped = (m: Message) => m.role === 'note' && m.parts[0]?.t === 'text' && /
 /** Süren konuşmanın iletileri: temizlenenler girmez, geri dönülen konuşma girer. */
 export const talkOf = (ms: Message[]) => { let now: Message[] = []; const kept = new Map<string, Message[]>(); for (const m of ms) if (wiped(m)) { kept.set(m.id, now); now = [] } else if (m.ret) now = [...(kept.get(m.ret) ?? [])]; else now.push(m); return now }
 const intro = (l: Live) => { const d = l.s.doc; return tells(l) && (!d.sessions[d.provider] || d.knows?.[d.provider] !== KNOWS) ? [`<program>\n${chatGuide(l.s.path)}\n</program>`] : [] }
+/** Yardımcının tanıtımı program yenilenince süren konuşmaya da yeniden gider. */
+const taught = (d: ChatDoc) => d.knows?.[d.provider] === KNOWS
 /** Yeni konuşmanın ilk iletisine kalıcı talimatları, ajan değişmişse konuşmanın sonunu ekler. */
 const preface = (l: Live, bare: boolean) => {
   const d = l.s.doc, out: string[] = []
   if (!bare && !isRemote(l.s.cwd)) out.push(...intro(l))
+  if (d.role === 'yardimci' && (!d.sessions[d.provider] || (!bare && !taught(d)))) out.push(`<gorev>\n${GUIDE}\n</gorev>`)
   if (!d.sessions[d.provider]) {
-    if (d.role === 'yardimci') out.push(`<gorev>\n${GUIDE}\n</gorev>`)
     if (rulesOf(d)) out.push(`<talimatlar>\n${rulesOf(d)}\n</talimatlar>`)
   } else if (d.rules !== undefined && d.rules !== rulesOf(d)) out.push(`<talimatlar>\n${rulesOf(d) ? `Kalıcı talimatlar değişti. Öncekilerin yerine bunlara uy:\n${rulesOf(d)}` : 'Kalıcı talimatlar kaldırıldı; öncekilere artık uyma.'}\n</talimatlar>`)
   if (d.dirs?.length ? !d.sessions[d.provider] || d.dirsNew : d.dirsNew) out.push(`<ek_klasorler>\n${d.dirs?.length ? `Çalışma klasörüne ek olarak şu klasörler de bu işin parçası:\n${d.dirs.join('\n')}` : 'Ek klasör kalmadı; yalnız çalışma klasöründe çalış.'}\n</ek_klasorler>`)
@@ -227,10 +234,12 @@ const turn = async (l: Live, text: string, by?: string, skills?: string[]) => {
       l.agent = a; l.fresh = false
     }
     await l.agent.send([...pre, text].join('\n\n')); l.sent = true
-    d.carry = false; d.summary = undefined; d.dirsNew = undefined; d.rules = rulesOf(d); if (!bare && tells(l)) d.knows = { ...d.knows, [d.provider]: KNOWS }; save(l)
+    d.carry = false; d.summary = undefined; d.dirsNew = undefined; d.rules = rulesOf(d); if (!bare && (d.role === 'yardimci' || tells(l))) d.knows = { ...d.knows, [d.provider]: KNOWS }; save(l)
   } catch (e) { drop(l); await finish(l, (e as Error).message) }
 }
 export const busy = (path: string) => { const l = live.get(path); return !!l && on(l) }
+/** Sırada bu gönderenin iletisi var mı. */
+export const due = (path: string, by: string) => !!live.get(path)?.s.queue.some((x) => x.by === by)
 export const send = async (path: string, text: string, by?: string, skills?: string[]) => {
   const l = await get(path)
   if (!text.trim() && !skills?.length) return
@@ -255,14 +264,24 @@ export const askUser = async (path: string, questions: Question[], sig?: AbortSi
 /** Sohbetin dosya değiştirdiği son turlar. */
 export const changes = async (path: string) => (await get(path)).s.doc.messages.filter((m) => m.undo).slice(-8).reverse()
 export const permissionOf = async (path: string) => (await get(path)).s.doc.permission
+/** Kullanıcının sohbeti 0, onun alt sohbeti 1, onunki 2. */
+export const levelOf = async (path: string) => (await get(path)).s.doc.level ?? 0
 export const isHelper = async (path: string) => (await get(path)).s.doc.role === 'yardimci'
 /** mark verilirse yalnız o akışın başlattığı tur durur; kullanıcının kendi işi sürer. */
 export const stop = async (path: string, mark?: string) => {
-  const l = await get(path); if (!l.cur) return
-  if (mark && !l.told?.startsWith(mark)) return
-  l.stopped = true; const c = l.cur; l.agent?.stop()
-  setTimeout(() => { if (l.cur === c) { drop(l); void finish(l) } }, 4000)
+  const l = await get(path); if (mark && !(l.cur && l.told?.startsWith(mark))) return
+  // Başka sohbetten gelip sırada bekleyen ileti durdurulan sohbeti yeniden başlatmasın; kullanıcının yazdıkları kalır.
+  const q = l.s.queue.filter((x) => x.by !== 'yz'); if (q.length < l.s.queue.length) { l.s.queue = q; queued(l) }
+  halt(l, true)
 }
+const halt = (l: Live, all: boolean) => {
+  const c = l.cur; if (c) l.stopped = true
+  for (const f of onHalt) f(l.s.path, all)
+  if (!c) return
+  l.agent?.stop(); setTimeout(() => { if (l.cur === c) { drop(l); void finish(l) } }, 4000)
+}
+/** Tur durduruldu, ajan daha susmadı: bu arada istediği iş yapılmaz. */
+export const halted = (path: string) => { const l = live.get(path); return !!l?.cur && !!l.stopped }
 export const unqueue = async (path: string, q: string) => { const l = await get(path), it = l.s.queue.find((x) => x.id === q); if (!it) return; l.s.queue = l.s.queue.filter((x) => x !== it); queued(l); if (it.by) for (const f of onDone) f(path, '', PULLED, it.by) }
 /** Durdurulan akışın sohbette sıra bekleyen iletilerini kaldırır; kullanıcının yazdıkları kalır. */
 export const unqueueBy = async (path: string, mark: string) => { const l = await get(path); l.s.queue = l.s.queue.filter((x) => !x.by?.startsWith(mark)); queued(l) }
@@ -270,7 +289,7 @@ export const steer = async (path: string, q: string) => {
   const l = await get(path), it = l.s.queue.find((x) => x.id === q); if (!it) return
   if (!l.cur || !l.agent) return
   // Çalışırken söz alamayan yapay zekâda süren iş kesilir, ileti hemen ardından gider; konuşma kaybolmaz.
-  if (!l.agent.steer) { l.s.queue = [it, ...l.s.queue.filter((x) => x !== it)]; queued(l); return stop(path) }
+  if (!l.agent.steer) { l.s.queue = [it, ...l.s.queue.filter((x) => x !== it)]; queued(l); return halt(l, false) }
   if (!l.sent) throw new Error('Tur daha başlamadı, birazdan yeniden dene')
   l.s.queue = l.s.queue.filter((x) => x !== it); queued(l)
   try { await l.agent.steer([...(it.skills ?? []).map(attach), it.text].join('\n\n')) } catch (e) { l.s.queue.unshift(it); queued(l); throw e }
@@ -280,7 +299,10 @@ export const steer = async (path: string, q: string) => {
 export const past = async (path: string): Promise<Past[]> => {
   const { cwd } = (await get(path)).s, mine = new Set((await docs()).flatMap((d) => Object.values(d.sessions)))
   const got = await Promise.allSettled([known('codex') ? codexPast(cwd) : [], isRemote(cwd) ? [] : claudePast(cwd)])
-  return got.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((p) => !mine.has(p.id)).sort((a, b) => b.ts - a.ts).slice(0, 60)
+  const l = got.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((p) => !mine.has(p.id)).sort((a, b) => b.ts - a.ts).slice(0, 60)
+  // Okunamayan varken “yok” denmez; kurulu olmayan Codex hata sayılmaz.
+  const bad = got.find((r, i): r is PromiseRejectedResult => r.status === 'rejected' && (i > 0 || isRemote(cwd) || !!which('codex'))); if (bad && !l.length) throw bad.reason
+  return l
 }
 export const resume = async (path: string, p: Past) => {
   const l = await get(path), cwd = l.s.cwd, from = p.provider === 'codex' ? await codexRead(cwd, p.id) : await claudeRead(cwd, p.id)
@@ -363,10 +385,10 @@ export const compact = async (path: string) => {
 whenDone((path, answer, error) => { if (!squeeze.delete(path) || error || !answer) return; void clear(path).then(async () => { const l = await get(path); l.s.doc.summary = answer; l.s.doc.carry = true; push(l, { doc: { carry: true } }); save(l, true) }).catch(() => {}) })
 /** Akış her çalışmaya temiz konuşmayla başlasın diye. */
 export const freshen = async (path: string) => { const l = await get(path); if (!on(l) && l.s.doc.messages.length && l.s.doc.messages.at(-1)!.role !== 'note') await clear(path) }
-export const branch = async (path: string, message: string) => {
+export const branch = async (path: string, message: string, level = 0) => {
   const l = await get(path), i = l.s.doc.messages.findIndex((m) => m.id === message)
   if (i < 0) throw new Error('İleti bulunamadı')
-  const doc: ChatDoc = { ...structuredClone(l.s.doc), sessions: {}, carry: true, later: undefined, queue: undefined, at: undefined, copy: undefined, cwd: l.s.doc.copy ? l.s.doc.copy.cwd : l.s.doc.cwd ?? (dirOf(path) ? undefined : l.s.doc.cwd) }
+  const doc: ChatDoc = { ...structuredClone(l.s.doc), sessions: {}, carry: true, later: undefined, queue: undefined, at: undefined, copy: undefined, level: level || undefined, cwd: l.s.doc.copy ? l.s.doc.copy.cwd : l.s.doc.cwd ?? (dirOf(path) ? undefined : l.s.doc.cwd) }
   doc.messages = [...doc.messages.slice(0, i + 1).map((m) => ({ ...m, undo: undefined })), note(`${baseOf(path)} sohbetinden ayrıldı`)]
   return vault.create(dirOf(path), `Dal · ${baseOf(path)}`, '.chat', JSON.stringify(doc, null, 1))
 }
@@ -468,7 +490,7 @@ export const mark = async (path: string, x: { pr?: string; race?: string }) => {
 export const helper = async () => {
   await list()
   const l = [...heads].filter(([, h]) => h.role === 'yardimci').sort((a, b) => b[1].ts - a[1].ts)[0]
-  return l ? l[0] : vault.create('', 'Yardımcı', '.chat', JSON.stringify(newDoc({ role: 'yardimci' }), null, 1))
+  return l ? l[0] : vault.create('', 'Yardımcı', '.chat', JSON.stringify(newDoc({ role: 'yardimci', ...(known(getSettings().helper?.provider as ChatDoc['provider']) ? { ...getSettings().helper, model: getSettings().helper?.model } : {}) }), null, 1))
 }
 /** Verilen andan sonra dokunulmuş sohbetler. */
 export const since = async (t: number) => { const out: { path: string; doc: ChatDoc; status?: string; queue: number }[] = []; for (const e of await chatFiles()) { const l = live.get(e.path); if (!l && e.mtime < t) continue; try { out.push({ path: e.path, doc: l?.s.doc ?? parse(await vault.read(e.path)), status: l?.s.status, queue: l?.s.queue.length ?? 0 }) } catch { /* bozuk sohbet atlanır */ } } return out }

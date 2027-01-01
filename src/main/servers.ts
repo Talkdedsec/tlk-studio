@@ -36,8 +36,8 @@ const live = (w: Who) => {
   const s = secrets(), l = (getSettings().servers ?? []).filter((x) => x.on && allowed(x, w)).map((x) => ({ ...x, values: s[x.id] ?? {} }))
   return ownOn(w) ? [...l, own(w.path)] : l
 }
-/** TLK Studio'nun kendi araçları: her sohbet kendi anahtarıyla bağlanır. Yardımcı hepsini, diğerleri ayarlarda açık olanları görür (control.ts). */
-export const ownOn = (w: { helper?: boolean }) => !!w.helper || webOn() || getSettings().studio !== false
+/** TLK Studio'nun kendi araçları: her sohbet kendi anahtarıyla bağlanır. Yardımcı hepsini, diğerleri ayarlarda açık olanları görür (control.ts). Bilgisayar kullanımı yalnız Windows'ta vardır. */
+export const ownOn = (w: { helper?: boolean }) => !!w.helper || webOn() || getSettings().studio !== false || (process.platform === 'win32' && getSettings().pc === 'all')
 export const webOn = () => getSettings().webIn !== false || !!getSettings().webMine
 let own: (path: string) => Omit<Server, 'keys'> & { values: Record<string, string> } = () => { throw new Error('Araçlar hazır değil') }
 export const setOwn = (f: typeof own) => { own = f }

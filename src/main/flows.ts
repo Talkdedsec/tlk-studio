@@ -1,6 +1,7 @@
 import { LOC } from '@shared/dil'
 import type { CanvasDoc, CanvasEdge, CanvasNode, FlowConf, FlowPending, FlowState } from '@shared/types'
 import { baseOf, dirOf, fold, id } from '@shared/canvas'
+import * as files from './files'
 import { flowEdges, inside, isBack, isPage, isSource, route, starts } from '@shared/flow'
 import * as steps from './steps'
 import * as granted from './granted'
@@ -33,9 +34,9 @@ const load = (f: Flow): { c: CanvasDoc; g: CanvasNode; edges: CanvasEdge[] } | n
 }
 const nodeOf = (f: Flow, n: string) => load(f)?.c.nodes.find((x) => x.id === n)
 const fileOf = (f: Flow, n: string) => nodeOf(f, n)?.file
-const nameOf = (n?: CanvasNode) => (n?.file ? baseOf(n.file) : n?.url ? n.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : n?.label ?? 'silinmiş kart')
+const nameOf = (n?: CanvasNode) => (n?.atolye?.disk ? n.atolye.disk.path || n.text || 'Klasör' : n?.file ? baseOf(n.file) : n?.url ? n.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40) : n?.label ?? 'silinmiş kart')
 
-const termAt = async (p: string) => { let c = ''; try { c = String(JSON.parse(await vault.read(p)).step ?? '').trim() } catch { /* boş ya da bozuk dosya */ } return { cmd: c, cwd: vault.workdir(p) } }
+const termAt = async (p: string) => { let c = '', dir: unknown; try { const d = JSON.parse(await vault.read(p)); c = String(d.step ?? '').trim(); dir = d.dir } catch { /* boş ya da bozuk dosya */ } return { cmd: c, cwd: vault.termDir(p, dir) } }
 /** Uzun süren adım: akış durdurulursa iş kesilir, sonucu da geçmez. */
 const during = async (f: Flow, to: string, name: string, given: string, stop: () => void, work: Promise<string>, after?: () => void, bad?: () => boolean) => {
   const gen = f.gen, end = carryOn(f, { to, text: given }); f.soon++; f.stops.add(stop); push(f)
@@ -114,7 +115,8 @@ const hand = async (f: Flow, to: string, text: string) => {
   const words = [...new Set(d.edges.filter((e) => e.fromNode === to && e.atolye?.when).map((e) => e.atolye!.when!))]
   const brief = d.g.atolye?.flow?.brief?.trim()
   // Oku bu sohbete gelen çizim, resim ve web kartları iş taşımaz, kaynak olarak gösterilir.
-  const refs = d.edges.filter((e) => e.toNode === to).map((e) => d.c.nodes.find((x) => x.id === e.fromNode)).filter((x) => x && isSource(x) && !isPage(x, d.edges)).map((x) => (x!.url ? `- Web sayfası: ${x!.url}` : `- "${vault.abs(x!.file!)}"`))
+  const gen = f.gen, refs = (await Promise.all(d.edges.filter((e) => e.toNode === to).map((e) => d.c.nodes.find((x) => x.id === e.fromNode)).filter((x) => x && isSource(x) && !isPage(x, d.edges)).map(async (x) => { const k = x!.atolye?.disk; return k ? `- "${(await files.where(k.of, [k.path]).catch(() => ['']))[0]}"` : x!.url ? `- Web sayfası: ${x!.url}` : `- "${vault.abs(x!.file!)}"` }))).filter((x) => x !== '- ""')
+  if (gen !== f.gen) return // yollar öğrenilirken akış durduruldu
   const msg = [brief && `Akışın amacı: ${brief}`, text, refs.length && `Bağlı kaynaklar (önce bunlara bak):\n${refs.join('\n')}`, words.length && `Cevabının son satırı yalnızca şu kelimelerden biri olsun: ${words.join(', ')}`].filter(Boolean).join('\n\n')
   log(f, `${nameOf(n)} işe başladı`)
   const sending = chats.send(n.file, msg, f.mark + '#' + f.gen); push(f)

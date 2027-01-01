@@ -1,6 +1,6 @@
-import { memo, useEffect, useState } from 'react'
+import { memo } from 'react'
 import { ICONS, TEXT_H, finer, gridPath, textGrid } from '@shared/pixel'
-import yildiz from './art/yildiz.webp'
+import logo from './logo.svg'
 
 const shade = (g: string[]) => g.map((r, y) => [...r].map((c, x) => (c === '#' && y / g.length > 0.42 + (((x & 1) * 2 + ((x ^ y) & 1)) / 4) * 0.4 ? '#' : '.')).join(''))
 /** Piksel harflerle yazı. px: harf karesinin ekrandaki boyu; büyüdükçe daha ince karelere bölünür. */
@@ -15,12 +15,5 @@ type P = { size?: number }
 const icon = (k: string) => { const I = ({ size = 14 }: P) => <Fine k={'i:' + k} g={ICONS[k]} size={size >= 20 ? 24 : size > 15 ? 18 : 12} cls="pxi" />; I.displayName = `Px_${k}`; return I }
 export const PIX = Object.fromEntries(Object.keys(ICONS).map((k) => [k, icon(k)])) as Record<string, (p: P) => React.JSX.Element>
 
-export type Mood = 'bos' | 'is' | 'bekle' | 'bitti' | 'uyku' | 'dusun' | 'oku' | 'hata' | 'dans'
-const ROW: Mood[] = ['bos', 'is', 'bekle', 'bitti', 'uyku', 'dusun', 'oku', 'hata', 'dans']
-const SAY: Record<Mood, string> = { bos: 'Yıldız hazır', is: 'Yıldız çalışıyor', bekle: 'Yıldız seni bekliyor', bitti: 'Yıldız sevindi', uyku: 'Yıldız uyuyor', dusun: 'Yıldız düşünüyor', oku: 'Yıldız okuyor', hata: 'Yıldız şaşırdı', dans: 'Yıldız dans ediyor' }
-/** Karakter. Her halin iki çizimi vardır; dış kutu gövdeyi, iç kutu yüzü ve kolları oynatır. */
-export const Star = ({ mood: given = 'bos', px = 3 }: { mood?: Mood; px?: number }) => {
-  const [play, set] = useState<Mood | null>(null), mood = play ?? given, w = 40 * px
-  useEffect(() => { if (play) { const t = setTimeout(() => set(null), 3200); return () => clearTimeout(t) } }, [play])
-  return <i onClick={() => set(play === 'dans' ? 'bitti' : 'dans')} className={`starling m-${mood}`} role="img" aria-label={SAY[mood]} style={{ width: w, height: w }}><i style={{ maskImage: `url(${yildiz})`, maskSize: `${w * 2}px ${w * 9}px`, '--fy': `${-w * ROW.indexOf(mood)}px`, '--fw': `${-w}px` } as React.CSSProperties} /></i>
-}
+/** Talkdedsec logosu: düz yeşil yıldız. Açık temada koyu zemine oturur; biçimi ve rengi değişmez. */
+export const Mark = ({ size = 18 }: { size?: number }) => <i className="tlk" aria-hidden="true" style={{ width: size, height: size }}><img src={logo} alt="" draggable={false} /></i>

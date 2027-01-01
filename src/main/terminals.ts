@@ -21,6 +21,6 @@ export const write = (id: string, d: string) => open_.get(id)?.p.write(d)
 export const resize = (id: string, c: number, r: number) => { try { open_.get(id)?.p.resize(Math.max(2, c), Math.max(1, r)) } catch { /* kapanmakta olan kabuk */ } }
 export const kill = (id: string) => { const t = open_.get(id); open_.delete(id); t?.p.kill() }
 /** Terminalin adı ya da yeri değişince çalışan kabuk yeni yola geçer. */
-export const moved = (from: string, to: string) => { for (const [k, t] of [...open_]) if (k === from || k.startsWith(from + '/')) { open_.delete(k); t.id = to + k.slice(from.length); open_.set(t.id, t) } }
+export const moved = (from: string, to: string) => { for (const [k, t] of [...open_]) { const [, dir, no] = /^dock:(.*)(:\d+)$/.exec(k) ?? [], p = no ? dir : k; if (p !== from && !p.startsWith(from + '/')) continue; const q = to + p.slice(from.length); open_.delete(k); t.id = no ? `dock:${q}${no}` : q; open_.get(t.id)?.p.kill(); open_.set(t.id, t) } }
 export const killIn = (path: string) => { for (const k of [...open_.keys()]) if (k === path || k.startsWith(path + '/')) kill(k) }
 export const killAll = () => { for (const id of [...open_.keys()]) kill(id) }

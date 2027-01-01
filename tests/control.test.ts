@@ -21,7 +21,7 @@ const finish = async (p: string, text: string) => { for (const t = Date.now(); !
 const chat = (n: string, o = {}) => v.create('', n, '.chat', JSON.stringify(c.newDoc(o)))
 
 test('yetki kapısı', async () => {
-  const w = (perm: any) => ({ path: 'Y.chat', perm, key: '' }), wide = chat('Geniş', { permission: 'full' })
+  const w = (perm: any) => ({ path: 'Y.chat', perm, key: '' }), wide = chat('Geniş', { permission: 'full' }); chat('Y')
   await expect(ctl.gateOf('not_yaz', { yol: 'a.md', metin: 'x' }, w('read'))).rejects.toThrow('salt okunur')
   expect(await ctl.gateOf('sohbetler', {}, w('read'))).toBe(false)
   expect(await ctl.gateOf('not_yaz', { yol: 'a.md', metin: 'x' }, w('ask'))).toContain('a.md')
@@ -30,7 +30,10 @@ test('yetki kapısı', async () => {
   expect(await ctl.gateOf('sil', { yol: 'Silinir.md' }, w('edits'))).toContain('Çöpe')
   expect(await ctl.gateOf('sohbet_gonder', { yol: wide, ileti: 'x' }, w('edits'))).toContain('geniş')
   expect(await ctl.gateOf('sohbet_ac', { ad: 'x', yetki: 'full' }, w('edits'))).toContain('full')
-  expect(await ctl.gateOf('sohbet_ayarla', { yol: chat('Y'), yetki: 'full' }, w('edits'))).toContain('full')
+  // Uydurma yetki adı varsayılan yetkiyle açılır; varsayılan genişse yine sorulur.
+  { const was = (conf as any).permission; (conf as any).permission = 'full'; try { for (const yetki of ['default', 'constructor', undefined]) expect(await ctl.gateOf('sohbet_ac', { ad: 'x', yetki }, w('edits')), String(yetki)).toContain('full') } finally { (conf as any).permission = was } }
+  expect(await ctl.gateOf('mod_yaz', { kimlik: 'sade', ad: 'Sade', aciklama: 'sade', bicim: '.side{opacity:.9}' }, w('full'))).toBe(false); expect(await ctl.gateOf('mod_yaz', { kimlik: 'sade', ad: 'Sade', aciklama: 'sade', bicim: '.side{opacity:.9}' }, w('edits'))).toContain('Sade')
+  expect(await ctl.gateOf('sohbet_ayarla', { yol: 'Y.chat', yetki: 'full' }, w('edits'))).toContain('full')
   await expect(ctl.gateOf('yok', {}, w('full'))).rejects.toThrow()
 })
 test('araç sunucusu yalnız anahtarla ve doğru adresle açılır', async () => {
@@ -275,8 +278,7 @@ test('sohbet tuvalin, akışın ve kartların tamamını kullanır', async () =>
   for (const [name, a] of [['terminal_calistir', { yol: 'Kabuk.term', komut: 'dir' }], ['terminal_oku', { yol: 'Başka.term' }], ['proje_bagla', { klasor: (await v.mkdir('', 'Proje')), hedef: repo }], ['zamanla', { ileti: 'x', dakika: 5, tekrar: 'hour' }], ['zamanla', { yol: 'Başka.chat', ileti: 'x', dakika: 5 }], ['kart_veri_yaz', { yol: k, veri: 1 }], ['tuval_diz', { tuval: cv }], ['akis_ayarla', { tuval: cv, ad: 'Sıra', tekrar: 'day' }], ['tuvalden_kaldir', { tuval: cv, yol: n }]] as const) expect(await ctl.gateOf(name, a, w), name).toBeTruthy()
   expect(await ctl.gateOf('terminal_calistir', { yol: 'Kabuk.term', komut: 'dir' }, { ...w, all: true })).toContain('dir')
   expect(ctl.plain('\x1b[32mTamam\x1b[0m\r\n%10\r%100\r\n\x1b]0;baslik\x07son')).toBe('Tamam\n%100\nson')
-  const l = (await rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools; console.log('ARAC', l.length, 'harf', JSON.stringify(l).length)
-  const { toolName } = await import('../src/shared/tools'); for (const t of l) expect(toolName(t.name), t.name).toMatch(/^[A-ZÇĞİÖŞÜ]/)
+  const { toolName } = await import('../src/shared/tools'); for (const t of (await rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools) expect(toolName(t.name), t.name).toMatch(/^[A-ZÇĞİÖŞÜ]/)
 })
 
 test('akış izni kartın ortasına bakar, sonradan eklenen geniş yetkili sohbet sorulmadan çalışmaz', async () => {
@@ -379,8 +381,8 @@ test('not_duzelt yalnız istenen parçayı değiştirir, belirsizse dokunmaz', a
   expect(await ctl.gateOf('not_duzelt', { yol: p, eski: 'eski', yeni: 'yeni' }, w)).toContain('− eski'); await expect(ctl.gateOf('not_duzelt', { yol: p, eski: 'olmayan', yeni: 'x' }, w)).rejects.toThrow('yok')
   await expect(ctl.gateOf('not_duzelt', { yol: me, eski: 'a', yeni: 'b' }, { ...w, perm: 'full' })).rejects.toThrow('.md')
   expect(await ctl.gateOf('beceri_yaz', { ad: 'Yeni iş', metin: 'adım' }, w)).toContain('adım'); await expect(ctl.gateOf('beceri_yaz', { ad: 'x', metin: 'y' }, { ...w, perm: 'read' })).rejects.toThrow('salt okunur')
-  // Tam yetkide de sorar, tarifin kendi başlığı geçmez, kesilen metin söylenir
-  const g = await ctl.gateOf('beceri_yaz', { ad: 'x', metin: `---\nname: baska\n---\n${'a'.repeat(6100)}` }, { ...w, perm: 'full' }); expect(g).not.toContain('baska'); expect(g).toContain('karakter daha var')
+  // Tam yetkide sormaz; sorulunca tarifin kendi başlığı geçmez, kesilen metin söylenir
+  const g = await ctl.gateOf('beceri_yaz', { ad: 'x', metin: `---\nname: baska\n---\n${'a'.repeat(6100)}` }, w); expect(await ctl.gateOf('beceri_yaz', { ad: 'x', metin: 'y' }, { ...w, perm: 'full' })).toBe(false); expect(g).not.toContain('baska'); expect(g).toContain('karakter daha var')
 })
 test('soru_sor cevabı bekler, bağlantı bu sırada canlı kalır; geçilirse söylenir', async () => {
   const p = chat('Soran'), s = (srv.forCodex({ path: p }) as any).mcp_servers.tlkstudio, u = new URL(s.url); expect(s.tool_timeout_sec).toBeGreaterThan(600)
@@ -424,3 +426,141 @@ test('sohbet geçmişi, ayar ve mod araçları sınırını bilir', async () => 
   await expect(ctl.gateOf('ayar_degistir', { bellek_korumasi: 5 }, w('full'))).rejects.toThrow('geçersiz'); await expect(ctl.gateOf('ayar_degistir', { yapay_zeka: 'yok' }, w('full'))).rejects.toThrow('geçersiz'); expect(await ctl.gateOf('ayar_degistir', { ses: 'bell' }, w('edits'))).toBe('ses: off → bell')
   await expect(ctl.gateOf('mod_ayarla', { kimlik: 'olmayan', is: 'ac' }, w('full'))).rejects.toThrow('Mod bulunamadı')
 })
+test('proje dosyası ve klasörü tuvale canlı kart olarak konur', async () => {
+  mkdirSync(join(repo, 'src'), { recursive: true }); writeFileSync(join(repo, 'src', 'app.ts'), 'export {}\n'); writeFileSync(join(repo, '.env'), 'A=1')
+  await ctl.boot(); const me = v.create('', 'Projeci', '.chat', JSON.stringify(c.newDoc({ cwd: repo, permission: 'edits' }))), cv = v.create('', 'Proje masası', '.canvas', '{"nodes":[],"edges":[]}')
+  const use = async (name: string, a: object, who = me) => { const t = (srv.forCodex({ path: who }) as any).mcp_servers.tlkstudio, u = new URL(t.url), r = (await new Promise<any>((ok) => { const q = request({ host: u.hostname, port: u.port, path: '/mcp', method: 'POST', headers: { host: u.host, ...t.http_headers } }, (x) => { let b = ''; x.on('data', (e) => (b += e)); x.on('end', () => ok(JSON.parse(b))) }); q.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: a } })) })).result; if (r.isError) throw new Error(r.content[0].text); try { return JSON.parse(r.content[0].text) } catch { return r.content[0].text } }
+  const put = (a: object) => use('tuvale_koy', { tuval: cv, ...a }), nodes = () => v.canvasAt(cv).nodes
+  await put({ proje: 'src/app.ts', satir: 3 }); await put({ proje: '.' }); await put({ proje: './src/app.ts', x: 9, y: 9 })
+  expect(nodes().map((n) => n.atolye!.disk)).toEqual([{ of: me, path: 'src/app.ts', line: 3 }, { of: me, path: '', dir: true }]); expect(nodes()[0]).toMatchObject({ type: 'text', text: 'src/app.ts', x: 9 }); expect(nodes()[1].text).toBe('proje')
+  for (const p of ['.env', '../kasa', 'yok.ts']) await expect(put({ proje: p })).rejects.toThrow()
+  const seen: any = await use('tuval_oku', { tuval: cv }); expect(seen.kartlar[0]).toMatchObject({ yol: 'src/app.ts', proje_dosyasi: true })
+  await v.rename(me, 'Projeci 2'); expect(nodes()[0].atolye!.disk!.of).toBe('Projeci 2.chat')
+  await expect(use('tuvalden_kaldir', { tuval: cv, yol: 'src/app.ts' }, 'Projeci 2.chat')).rejects.toThrow('izin'); expect(nodes()).toHaveLength(2)
+  await c.set('Projeci 2.chat', { permission: 'full' }); await use('tuvalden_kaldir', { tuval: cv, yol: 'src/app.ts' }, 'Projeci 2.chat'); expect(nodes()).toHaveLength(1); expect(existsSync(join(repo, 'src', 'app.ts'))).toBe(true)
+})
+test('toplu iş: klasör açıp içine yazmak tek çağrıda olur', () => { expect(ctl.fillIn('$1.yol/Rota.md', [{ yol: 'Gezi' }])).toBe('Gezi/Rota.md'); expect(ctl.fillIn('$1.50/ay', [{ yol: 'x' }])).toBe('$1.50/ay'); expect(() => ctl.fillIn('$2.yol/a.md', [{ yol: 'x' }])).toThrow('önceki adım') })
+test('toplu iş: adımlar birbirinin sonucunu kullanır, hatada durur, izin kapısı her adımda çalışır', async () => {
+  const me = chat('Toplu'), t0 = (srv.forCodex({ path: me }) as any).mcp_servers.tlkstudio, u = new URL(t0.url)
+  const rpc = (m: object) => new Promise<any>((ok) => { const r = request({ host: u.hostname, port: u.port, path: '/mcp', method: 'POST', headers: { host: u.host, ...t0.http_headers } }, (q) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => ok(JSON.parse(b).result)) }); r.end(JSON.stringify({ jsonrpc: '2.0', id: 1, ...m })) })
+  const yap = async (...adimlar: object[]) => { const r = await rpc({ method: 'tools/call', params: { name: 'yap', arguments: { adimlar } } }); return { bad: !!r.isError, t: r.content[0].text as string } }
+  const l = (await rpc({ method: 'tools/list' })).tools as any[], whole = l.find((x) => x.name === 'yap').description as string
+  expect(JSON.stringify(l).length).toBeLessThan(26000); for (const n of ['pano_yaz(', 'terminal_calistir(yol*, komut*', 'github_gonder(', 'zamanla(', 'web_yukle(']) expect(whole).toContain(n); expect(whole).not.toContain('pc_')
+  const a = await yap({ arac: 'tuval_ac', degerler: { ad: 'Toplu masa' } }, { arac: 'not_yaz', degerler: { yol: 'Toplu not.md', metin: 'x', tuval: '$1.yol' } }, { arac: 'tuval_oku', degerler: { tuval: '$1.yol' } })
+  expect(a.bad, a.t).toBe(false); expect(v.canvasAt('Toplu masa.canvas').nodes.some((n) => n.file === 'Toplu not.md')).toBe(true)
+  const b = await yap({ arac: 'pano_yaz', degerler: {} }, { arac: 'tuval_ac', degerler: { ad: 'Olmamalı' } }); expect(b.bad).toBe(true); expect(b.t).toContain('Alanları'); expect(existsSync(join(dir, 'Olmamalı.canvas'))).toBe(false)
+  expect((await yap({ arac: 'yap', degerler: {} })).bad).toBe(true); expect((await yap({ arac: 'not_oku', degerler: { yol: '$3' } })).t).toContain('önceki adım yok')
+  await c.set(me, { permission: 'read' }); expect((await yap({ arac: 'tuval_ac', degerler: { ad: 'Yasak' } })).t).toContain('salt okunur'); expect(existsSync(join(dir, 'Yasak.canvas'))).toBe(false)
+  expect((await rpc({ method: 'tools/call', params: { name: 'arac_bilgi', arguments: { konu: 'kart' } } })).content[0].text).toContain('veri.al')
+})
+test('alt sohbetler aynı anda çalışır, cevapları döner; beklenmezse bitince haber gider', async () => {
+  const me = chat('Baş'), t0 = (srv.forCodex({ path: me }) as any).mcp_servers.tlkstudio, u = new URL(t0.url), cv = v.create('', 'Baş masa', '.canvas', JSON.stringify({ nodes: [{ id: 'b', type: 'file', file: me, x: 0, y: 0, width: 420, height: 560 }], edges: [] }))
+  const use = (a: object) => new Promise<any>((ok) => { const r = request({ host: u.hostname, port: u.port, path: '/mcp', method: 'POST', headers: { host: u.host, ...t0.http_headers } }, (q) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => ok(JSON.parse(b).result)) }); r.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'alt_sohbet', arguments: a } })) })
+  const p = use({ isler: [{ ad: 'Alt A', is: 'a işi' }, { ad: 'Alt B', is: 'b işi', yetki: 'read' }] }); for (let i = 0; i < 100 && !(sent.some(([x]) => x === 'Alt A.chat') && sent.some(([x]) => x === 'Alt B.chat')); i++) await beat(50)
+  expect(sent.some(([x, t]) => x === 'Alt A.chat' && t.includes('a işi'))).toBe(true); expect(v.canvasAt(cv).nodes.map((n) => n.file)).toEqual(expect.arrayContaining(['Alt A.chat', 'Alt B.chat'])); expect(await c.permissionOf('Alt B.chat')).toBe('read')
+  await finish('Alt A.chat', 'A bitti'); await finish('Alt B.chat', 'B bitti'); const r = await p; expect(r.content[0].text).toContain('A bitti'); expect(r.content[0].text).toContain('B bitti')
+  const q = await use({ isler: [{ ad: 'Alt C', is: 'c' }], bekle: false }); expect(q.content[0].text).toContain('ileti olarak'); for (let i = 0; i < 100 && !sent.some(([x]) => x === 'Alt C.chat'); i++) await beat(50); await finish('Alt C.chat', 'C bitti'); for (let i = 0; i < 100 && !sent.at(-1)![1].includes('C bitti'); i++) await beat(50); expect(sent.at(-1)![0]).toBe(me); expect(sent.at(-1)![1]).toContain('C bitti'); await finish(me, 'tamam')
+  expect((await use({ isler: Array.from({ length: 7 }, (_, i) => ({ ad: 'x' + i, is: 'y' })) })).isError).toBe(true)
+  expect(await ctl.gateOf('alt_sohbet', { isler: [{ ad: 'x', is: 'y', yetki: 'full' }] }, { path: me, perm: 'edits', key: '' })).toContain('geniş')
+})
+test('ekran aracı yalnız var olan dosyayı ve sayfayı kabul eder', async () => {
+  const w = { path: chat('Ekrancı'), perm: 'edits' as const, key: '' }
+  await expect(ctl.gateOf('ekran', { is: 'sekme_ac', yol: 'yok.md' }, w)).rejects.toThrow('yok'); await expect(ctl.gateOf('ekran', { is: 'ayar_sayfasi', ne: 'x' }, w)).rejects.toThrow('ne:'); expect(await ctl.gateOf('ekran', { is: 'ayar_sayfasi', ne: 'keys' }, w)).toBe(false)
+})
+/** Sohbetin kendi anahtarıyla araç çağrısı; kop() bağlantıyı ajan gibi keser. */
+const ajan = (path: string) => {
+  const t0 = (srv.forCodex({ path }) as any).mcp_servers.tlkstudio, u = new URL(t0.url); let no = 100
+  const post = (m: object, sid?: string) => { let r!: ReturnType<typeof request>; const p = new Promise<any>((ok) => { r = request({ host: u.hostname, port: u.port, path: '/mcp', method: 'POST', headers: { host: u.host, ...t0.http_headers, ...(sid ? { 'mcp-session-id': sid } : {}) } }, (q) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => ok(b ? JSON.parse(b).result : null)) }); r.on('error', () => ok('koptu')); r.end(JSON.stringify({ jsonrpc: '2.0', ...m })) }); return { p, kop: () => r.destroy() } }
+  return { post, use: (name: string, a: object, id: number = no++, sid?: string) => post({ id, method: 'tools/call', params: { name, arguments: a } }, sid) }
+}
+const told = (p: string) => sent.filter(([x]) => x === p), has = (p: string, t: string) => told(p).some(([, x]) => x.includes(t))
+test('toplu iş metni: para ve kaçışlı değer düz metin kalır, gerçek başvuru dolar', () => {
+  const got = [{ yol: 'a.md', l: [{ ad: 'x' }] }, 'iki']
+  expect(ctl.fillIn({ a: '$1.yol', b: ['$2', '$1.l.0.ad'], c: '$1.50', d: '$$5', e: '$$1.yol', f: '$$$2', g: 'fiyat $5', h: '$$', i: '$9.99' }, got)).toEqual({ a: 'a.md', b: ['iki', 'x'], c: '$1.50', d: '$5', e: '$1.yol', f: '$$2', g: 'fiyat $5', h: '$$', i: '$9.99' })
+  expect(() => ctl.fillIn('$5', got)).toThrow('önceki adım yok'); expect(() => ctl.fillIn('$1.yok', got)).toThrow('alan yok')
+})
+test('ekran aracı listede olmayan işi kabul etmez', async () => { const w = { path: chat('Ekrancı 2'), perm: 'edits' as const, key: '' }; await expect(ctl.gateOf('ekran', { is: 'kapat_hepsini' }, w)).rejects.toThrow('şunlardan biri'); expect(await ctl.gateOf('ekran', { is: 'ana_sayfa' }, w)).toBe(false) })
+test('yalnız bilgisayar kullanımı açıkken de araç bağlantısı verilir', () => {
+  const win = process.platform === 'win32'; Object.assign(conf, { studio: false, webIn: false, pc: 'all' })
+  try { expect(srv.ownOn({})).toBe(win); conf.pc = 'helper'; expect(srv.ownOn({})).toBe(false); expect(srv.ownOn({ helper: true })).toBe(true); conf.pc = 'off'; expect(srv.ownOn({})).toBe(false) } finally { Object.assign(conf, { studio: undefined, webIn: undefined, pc: undefined }) }
+})
+test('alt sohbetler aynı derinlik sınırına uyar: düzey dosyada durur, sohbet_ac ve dallandır da sayılır', async () => {
+  const me = chat('Kök'), w = (path: string) => ({ path, perm: 'edits' as const, key: 'dzy' }), lv = (p: string) => JSON.parse(readFileSync(join(dir, p), 'utf8')).level
+  void ajan(me).use('alt_sohbet', { isler: [{ ad: 'Kök 1', is: 'iş' }], bekle: false }); await until(() => told('Kök 1.chat').length); expect(lv('Kök 1.chat')).toBe(1)
+  const two = JSON.parse((await ajan('Kök 1.chat').use('sohbet_ac', { ad: 'Kök 2' }).p).content[0].text).yol; expect(lv(two)).toBe(2)
+  await finish('Kök 1.chat', 'cevap'); await until(() => has(me, 'cevap')); await finish(me, 'tamam')
+  // Bellekten çıkıp dosyadan yeniden okununca da sınır sürer.
+  const was = await c.open(two); c.trim(Date.now() + 1e9, 0); expect(await c.open(two)).not.toBe(was)
+  for (const [n, a] of [['sohbet_ac', { ad: 'x' }], ['alt_sohbet', { isler: [{ ad: 'x', is: 'y' }] }]] as const) await expect(ctl.gateOf(n, a, w(two)), n).rejects.toThrow('yeni sohbet açamaz')
+  // Pano ve yarış da sınırı dolanamaz.
+  v.writeNow('Kök.pano', JSON.stringify({ v: 1, tasks: [{ id: 'g1', title: 'iş', text: '', col: 'todo' }] })); await expect(ctl.gateOf('pano_baslat', { yol: 'Kök.pano', gorev: 'g1' }, w(two))).rejects.toThrow('yeni sohbet açamaz'); await expect(ctl.gateOf('yaris_baslat', { ad: 'y', is: 'z', saglayicilar: ['claude', 'codex'] }, w(two))).rejects.toThrow('yeni sohbet açamaz')
+  await c.send(two, 'x'); await finish(two, 'y'); await expect(ctl.gateOf('sohbet_gecmisi', { yol: two, is: 'dallandir' }, w(two))).rejects.toThrow('yeni sohbet açamaz')
+  // Kullanıcının kendi açtığı dal ve sıradan sohbetten açılan sohbet etkilenmez.
+  expect(lv(await c.branch(two, (await c.open(two)).doc.messages.at(-1)!.id))).toBeUndefined()
+  expect(lv(JSON.parse((await ajan(me).use('sohbet_ac', { ad: 'Kök yan' }).p).content[0].text).yol)).toBeUndefined()
+}, 20000)
+test('alt sohbetler aynı anda gelen iki çağrıda da altıyı aşmaz, olmayan işin yeri geri verilir', async () => {
+  const me = chat('Altılı'), a = ajan(me), l = (n: string) => ({ isler: [1, 2, 3, 4].map((i) => ({ ad: `Altılı ${n}${i}`, is: 'iş' })), bekle: false })
+  const r = await Promise.all([a.use('alt_sohbet', l('a')).p, a.use('alt_sohbet', l('b')).p]); expect(r.filter((x) => x.isError)).toHaveLength(1); expect(r.find((x) => x.isError).content[0].text).toContain('en çok 6')
+  const kids = await import('../src/main/kids'); expect(kids.active(me)).toBe(4); const f = kids.hold(me, 2); expect(() => kids.hold(me, 1)).toThrow('en çok'); f(); f(); expect(kids.active(me)).toBe(4)
+  const on = c.working().filter((p) => p.startsWith('Altılı ')); expect(on).toHaveLength(4); await c.stop(me); expect(kids.active(me)).toBe(0); await until(() => on.every(c.halted)); for (const p of on) ends.get(p)!({ t: 'done' })
+})
+test('alt sohbetler aynı anda durur: kullanıcı açanı durdurunca kalan adım çalışmaz, haber gelmez', async () => {
+  const me = chat('Duran'), a = ajan(me); await c.send(me, 'başla'); await beat()
+  const q = a.use('yap', { adimlar: [{ arac: 'alt_sohbet', degerler: { isler: [{ ad: 'Duran alt', is: 'uzun' }] } }, { arac: 'tuval_ac', degerler: { ad: 'Durduktan sonra' } }] }).p
+  await until(() => told('Duran alt.chat').length); const n = told(me).length; await c.stop(me)
+  const r = await q; expect(r.isError).toBe(true); expect(r.content[0].text).toContain('Durduruldu'); expect(existsSync(join(dir, 'Durduktan sonra.canvas'))).toBe(false)
+  await until(() => c.halted('Duran alt.chat')); expect((await a.use('tuval_ac', { ad: 'Geç kalan' }).p).isError).toBe(true); expect(existsSync(join(dir, 'Geç kalan.canvas'))).toBe(false)
+  for (const p of ['Duran alt.chat', me]) ends.get(p)!({ t: 'done' }); await beat(150); expect(told(me)).toHaveLength(n); expect(c.busy(me)).toBe(false)
+  // Beklemesiz grup: açanın turu sürerken durdurulur.
+  await c.send(me, 'yine'); await beat(); await a.use('alt_sohbet', { isler: [{ ad: 'Duran iki', is: 'u' }, { ad: 'Duran üç', is: 'u' }], bekle: false }).p; await until(() => told('Duran üç.chat').length && told('Duran iki.chat').length)
+  const m = told(me).length; await c.stop(me); await until(() => c.halted('Duran iki.chat') && c.halted('Duran üç.chat')); for (const p of ['Duran iki.chat', 'Duran üç.chat', me]) ends.get(p)!({ t: 'done' }); await beat(150); expect(told(me)).toHaveLength(m); expect(c.busy(me)).toBe(false)
+  // Sonuç sıraya girmişken durdurulursa da yeniden başlamaz; kullanıcının sıradaki iletisi kalır.
+  await c.send(me, 'üçüncü'); await beat(); await a.use('alt_sohbet', { isler: [{ ad: 'Duran dört', is: 'u' }], bekle: false }).p; await finish('Duran dört.chat', 'dördün cevabı'); expect((await c.open(me)).queue).toHaveLength(1); await c.send(me, 'benim iletim')
+  await c.stop(me); ends.get(me)!({ t: 'done' }); await beat(100); expect(has(me, 'dördün cevabı')).toBe(false); expect(has(me, 'benim iletim')).toBe(true); await finish(me, 'son')
+}, 30000)
+test('alt sohbetler aynı anda durur: turu bitmiş alt sohbetin süren işi de durur, kullanıcının işi kalır', async () => {
+  const kids = await import('../src/main/kids'), done = (p: string) => ends.get(p)!({ t: 'done' })
+  /** Açan A, turunu bitiren B ve onun beklemeden açtığı, hâlâ çalışan D. */
+  const set = async (n: string, more: string[] = []) => {
+    const me = chat(n), b = `${n} b.chat`, d = `${n} d.chat`; await c.send(me, 'başla'); await beat()
+    await ajan(me).use('alt_sohbet', { isler: [b, ...more].map((x) => ({ ad: x.replace('.chat', ''), is: 'iş' })), bekle: false }).p; await until(() => [b, ...more].every((x) => told(x).length))
+    await ajan(b).use('alt_sohbet', { isler: [{ ad: `${n} d`, is: 'uzun' }], bekle: false }).p; await until(() => told(d).length); await finish(b, 'b bitti'); return { me, b, d }
+  }
+  // C sürerken durdurulur: D de durur, B yeniden başlamaz.
+  const x = await set('İnen', ['İnen c.chat']), n = told(x.b).length; await c.stop(x.me); await until(() => c.halted('İnen c.chat') && c.halted(x.d)); expect(kids.active(x.b)).toBe(0)
+  for (const p of ['İnen c.chat', x.d, x.me]) done(p); await beat(150); expect(told(x.b)).toHaveLength(n); expect([x.me, x.b, x.d].some(c.busy)).toBe(false)
+  // Açanın grubu tamamlanmış olsa da ulaşılır; adı değişen alt sohbet de bulunur.
+  const y = await set('Biten'); expect(kids.active(y.me)).toBe(0); const to = await v.rename(y.b, 'Biten yeni'); ctl.shifted(y.b, to); await c.stop(y.me); await until(() => c.halted(y.d)); for (const p of [y.d, y.me]) done(p); await beat(150); expect(c.busy(to)).toBe(false)
+  // Sonuç B'yi yeniden başlatmışsa o tur da durur.
+  const z = await set('Dönen'); await finish(z.d, 'd bitti'); await until(() => has(z.b, 'd bitti') && c.busy(z.b)); await c.stop(z.me); await until(() => c.halted(z.b)); for (const p of [z.b, z.me]) done(p); await beat(100)
+  // B silinse de D'ye ulaşılır.
+  const s = await set('Silik'); c.closing(s.b); await v.remove(s.b); ctl.gone(s.b); await c.stop(s.me); await until(() => c.halted(s.d)); for (const p of [s.d, s.me]) done(p); await beat(100)
+  // İşi bitmiş alt sohbete kullanıcının verdiği iş açanla birlikte durmaz.
+  const u = await set('Ayrı'); await finish(u.d, 'd bitti'); await until(() => has(u.b, 'd bitti')); await finish(u.b, 'tamam'); await c.send(u.b, 'kendi işim'); await beat(); await ajan(u.b).use('alt_sohbet', { isler: [{ ad: 'Ayrı e', is: 'iş' }], bekle: false }).p; await until(() => told('Ayrı e.chat').length)
+  await c.stop(u.me); await beat(150); expect(c.halted(u.b)).toBe(false); expect(c.halted('Ayrı e.chat')).toBe(false); expect(kids.active(u.b)).toBe(1); await c.stop(u.b); await until(() => c.halted('Ayrı e.chat')); for (const p of ['Ayrı e.chat', u.b, u.me]) done(p); await beat(100)
+}, 60000)
+test('alt sohbetler aynı kalır: bağlantı kendiliğinden koparsa sonuç ileti olarak gelir', async () => {
+  const me = chat('Kopan'), a = ajan(me); await c.send(me, 'başla'); await beat()
+  const q = a.use('alt_sohbet', { isler: [{ ad: 'Kopan alt', is: 'uzun' }] }); await until(() => told('Kopan alt.chat').length); q.kop(); await beat(100); expect(c.halted('Kopan alt.chat')).toBe(false)
+  await finish('Kopan alt.chat', 'geç cevap'); await finish(me, 'tur bitti'); await until(() => has(me, 'geç cevap')); await finish(me, 'tamam')
+  // Sonuç toplu işin içinde alınmış, sonraki adımda kopmuşsa da kaybolmaz.
+  await c.send(me, 'yine'); await beat(); const s = chat('Kopan bekleyen'); await c.send(s, 'uzun'); const y = a.use('yap', { adimlar: [{ arac: 'alt_sohbet', degerler: { isler: [{ ad: 'Kopan iki', is: 'u' }] } }, { arac: 'sohbet_bekle', degerler: { yollar: [s], saniye: 60 } }] })
+  await until(() => told('Kopan iki.chat').length); await finish('Kopan iki.chat', 'ikinci cevap'); await beat(100); y.kop(); await beat(800); await finish(me, 'tur bitti'); await until(() => has(me, 'ikinci cevap')); await finish(me, 'tamam'); await finish(s, 'x')
+}, 20000)
+test('araç sunucusu yalnız vazgeçilen isteği keser', async () => {
+  const me = chat('Vazgeçen'), s = chat('Vazgeçen bekleyen'), a = ajan(me); await c.send(s, 'uzun'); await beat(); let one = 0, two = 0, three = 0
+  const w = (id: number, sid: string) => a.use('sohbet_bekle', { yollar: [s], saniye: 60 }, id, sid).p, l = [w(1, 'A').then(() => (one = 1)), w(2, 'A').then(() => (two = 1)), w(1, 'B').then(() => (three = 1))]; await beat(150)
+  await a.post({ method: 'notifications/cancelled', params: { requestId: 1 } }, 'A').p; await beat(800); expect([one, two, three]).toEqual([1, 0, 0]); await finish(s, 'bitti'); await Promise.all(l)
+}, 20000)
+test('silinen sohbetin izi kalmaz: aynı adla gelen kendi açtığı sayılmaz, eski anahtar geçmez', async () => {
+  const me = chat('Silen'), a = ajan(me), key = (srv.ownKey(me) as any).Authorization.slice(7), w = { path: me, perm: 'edits' as const, key }
+  const p = JSON.parse((await a.use('sohbet_ac', { ad: 'Silinecek' }).p).content[0].text).yol; expect(await ctl.gateOf('sohbet_durdur', { yol: p }, w)).toBe(false); const old = ajan(p)
+  c.closing(p); await v.remove(p); ctl.gone(p); expect(chat('Silinecek')).toBe(p); expect(await ctl.gateOf('sohbet_durdur', { yol: p }, w)).toContain('durdurulacak'); expect(await old.post({ id: 1, method: 'tools/list' }).p).toBeNull(); expect((await ajan(p).post({ id: 1, method: 'tools/list' }).p).tools.length).toBeGreaterThan(5)
+})
+test('Yardımcı süren konuşmada yenilenen tanıtımı bir kez alır', async () => {
+  const { KNOWS } = await import('../src/main/helper'), p = chat('Yardımcı 2', { role: 'yardimci', sessions: { claude: 'eski' }, knows: { claude: KNOWS - 1 } })
+  const say = async (t: string) => { const n = told(p).length; await c.send(p, t); await until(() => told(p).length > n); const x = told(p).at(-1)![1]; await finish(p, 'x'); return x }
+  expect(await say('/komut')).toBe('/komut'); expect(await say('selam')).toContain('<gorev>'); expect(await say('yine')).not.toContain('<gorev>')
+})
+test('olmayan klasöre dosya yazılınca klasör açılır; kasanın dışına ve gizli klasöre açılmaz', () => { expect(v.create('Yeni klasör/İç', 'Not', '.md', 'x')).toBe('Yeni klasör/İç/Not.md'); expect(existsSync(join(dir, 'Yeni klasör', 'İç', 'Not.md'))).toBe(true); expect(() => v.create('.gizli', 'Not', '.md', 'x')).toThrow(); expect(() => v.create('../dis', 'Not', '.md', 'x')).toThrow() })

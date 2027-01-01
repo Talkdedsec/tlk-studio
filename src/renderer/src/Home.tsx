@@ -6,13 +6,15 @@ import type { Provider, Usage } from '@shared/types'
 import { baseOf, dirOf, isPicture, plain } from '@shared/canvas'
 import { PIX } from './Pixel'
 import { askUrl } from './Cards'
+import { boxes } from './Chat'
 import { huesOf } from './hue'
 import { iconOf } from './Sidebar'
 import { byHour } from '@shared/wallnames'
 import { PixScene, useWall } from './Wall'
 import { Gallery, start } from './Layouts'
 import { nameOf } from './names'
-import { api, attempt, flat, get, make, menu, openTab, prompt, refresh, reveal, useS } from './store'
+import { api, attempt, draft, drafts, fail, fillChat, flat, get, make, menu, openTab, prompt, refresh, removeFile, renameFile, reveal, useS, type MenuItem } from './store'
+import { vaultMenu } from './Disk'
 import { ago, span } from './util'
 
 const hello = (h = new Date().getHours()) => (h < 6 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar')
@@ -25,19 +27,23 @@ const Week = ({ bars }: { bars: Bar[] }) => {
     {at >= 0 && <div className="gtip" style={{ left: `${Math.min(80, Math.max(20, ((at + 0.5) / bars.length) * 100))}%` }}>{bars[at].tip}</div>}</div>
 }
 const IDEAS: [string, string][] = [['Beni bekleyen ne var?', 'Hangi sohbetler beni bekliyor, hangileri bitti? Kısaca özetle.'], ['Projeyi tanı', 'Bu klasördeki projeyi incele, ne yaptığını ve nasıl çalıştırıldığını kısaca anlat.'], ['Değişiklikleri incele', 'Kaydedilmemiş değişiklikleri incele, hataları önem sırasıyla yaz. Hiçbir şeyi değiştirme.']]
+/** Kenar çubuğundaki dosya menüsünün aynısı. */
+const fileItems = (p: string): MenuItem[] => [{ label: 'Aç', run: () => openTab(p) }, { label: 'Yanda aç', run: () => openTab(p, true) }, { label: 'Yeniden adlandır…', run: () => renameFile(p) }, ...vaultMenu(p), { sep: true, label: '' }, { label: 'Sil', danger: true, run: () => void removeFile(p) }]
 /** Ana ekran: ortada yazıp başlama yeri, yanlarda çalışmanın sayıları, altta sohbetlerin son hali. */
 export const Home = () => {
   const wall = useWall()
   const recent = useS((s) => s.recent), tree = useS((s) => s.tree), provs = useS((s) => s.providers), def = useS((s) => s.settings.provider)
-  const [t, setT] = useState(''), [picked, setP] = useState<Provider | null>(null), p = picked ?? def, [dir, setDir] = useState(''), [u, setU] = useState<Usage | null>(null), ref = useRef<HTMLTextAreaElement>(null)
+  const [t, setTxt] = useState(() => drafts.get('ana:') ?? ''), setT = (v: string) => { setTxt(v); draft('ana:', v) }, sending = useRef(false), [picked, setP] = useState<Provider | null>(null), p = picked ?? def, [dir, setDir] = useState(''), [u, setU] = useState<Usage | null>(null), ref = useRef<HTMLTextAreaElement>(null)
   const live = recent.filter((r) => r.status === 'working'), need = recent.filter((r) => r.status === 'needs'), done = recent.filter((r) => r.status === 'done')
   useEffect(() => { ref.current?.focus(); if (!get().providers.length) void api.agents.providers().then((providers) => useS.setState({ providers }), () => {}) }, [])
   useEffect(() => { void api.usage.get().then(setU, () => {}) }, [live.length])
   const go = async () => {
-    const text = t.trim(); if (!text) return
-    const path = await make(dir, 'chat', text.split('\n')[0].replace(/[\\/:*?"<>|.]/g, ' ').slice(0, 42).trim() || undefined); if (!path) return
+    const text = t.trim(); if (!text || sending.current) return
+    sending.current = true; const path = await make(dir, 'chat', text.split('\n')[0].replace(/[\\/:*?"<>|.]/g, ' ').slice(0, 42).trim() || undefined); if (!path) { sending.current = false; return }
     if (p !== def) await attempt(api.chat.set(path, { provider: p }))
-    setT(''); openTab(path); void attempt(api.chat.send(path, text))
+    setT(''); sending.current = false; openTab(path)
+    // Gitmeyen ilk ileti yeni sohbetin yazı kutusuna döner; sohbete yazıldıysa ikinci kez konmaz.
+    void api.chat.send(path, text).catch(async (e) => { fail(e); const c = get().chats[path] ?? await api.chat.open(path).catch(() => undefined); if (c?.doc.messages.some((m) => m.role === 'user')) return; if (boxes.has(path)) fillChat(path, text); else draft(path, [drafts.get(path), text].filter(Boolean).join('\n\n')) })
   }
   const last = u?.days.slice(-14) ?? [], from = last.findIndex((d) => d.turns > 0), days = from < 0 ? last : last.slice(Math.min(from, Math.max(0, last.length - 7))), week = days.slice(-7), sum = (k: 'turns' | 'tokens' | 'ms') => week.reduce((a, d) => a + d[k], 0)
   const bars = (k: 'turns' | 'tokens' | 'ms', f: (n: number) => string): Bar[] => week.map((d) => ({ day: d.day, v: d[k], tip: `${new Date(d.day + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long' })}: ${f(d[k])}` }))
@@ -61,10 +67,10 @@ export const Home = () => {
       {!t && <div className="ideas">{IDEAS.map(([l, x]) => <button key={l} onClick={() => { setT(x); ref.current?.focus() }}>{l}</button>)}</div>}
       {!rich && u && sum('turns') > 0 && <div className="facts"><small>Bu hafta</small>{facts.map(([n, l]) => <span key={l}><b>{n}</b>{l}</span>)}</div>}
       {!rich && <div className="quick">{NEW.map(([l, I, run]) => <button key={l} onClick={run}><I size={14} />{l}</button>)}</div>}
-      {box.length < 4 && <section className="starters"><h3>Hazır masalar</h3><Gallery pick={(l) => void start(l, dir)} /></section>}
-      {box.length > 0 && <section className="inbox"><h3>Sohbetler <small>{done.length ? `${done.length} biten` : `${recent.length} sohbet`}</small><span className="grow" /><button title="Yeni" aria-label="Yeni" onClick={(e) => menu(e, NEW.map(([label, , run]) => ({ label, run })))}><Plus size={14} /></button></h3><div>{box.map((r) => <button key={r.path} className={r.status} style={{ '--tint': hues[r.path] } as React.CSSProperties} onClick={() => reveal(r.path)}><b><i className={`dot ${r.status}`} /><em>{baseOf(r.path)}</em></b><span>{r.status === 'needs' ? 'Senden cevap bekliyor' : plain(r.last) || (r.status === 'working' ? 'Çalışıyor' : 'Henüz cevap yok')}</span><small><em>{dirOf(r.path) || 'Ana klasör'}</em>{ago(r.ts)}</small></button>)}</div></section>}
+      {box.length < 4 && <section className="starters"><h3>Hazır masalar</h3><Gallery pick={(l) => void attempt(start(l, dir))} /></section>}
+      {box.length > 0 && <section className="inbox"><h3>Sohbetler <small>{done.length ? `${done.length} biten` : `${recent.length} sohbet`}</small><span className="grow" /><button title="Yeni" aria-label="Yeni" onClick={(e) => menu(e, NEW.map(([label, , run]) => ({ label, run })))}><Plus size={14} /></button></h3><div>{box.map((r) => <button key={r.path} className={r.status} style={{ '--tint': hues[r.path] } as React.CSSProperties} data-cut onContextMenu={(e) => menu(e, fileItems(r.path))} onClick={() => reveal(r.path)}><b><i className={`dot ${r.status}`} /><em>{baseOf(r.path)}</em></b><span>{r.status === 'needs' ? 'Senden cevap bekliyor' : plain(r.last) || (r.status === 'working' ? 'Çalışıyor' : 'Henüz cevap yok')}</span><small><em>{dirOf(r.path) || 'Ana klasör'}</em>{ago(r.ts)}</small></button>)}</div></section>}
     </div>
     {rich && <aside><section><h3>Bu hafta</h3><strong>{big(sum('turns'))}</strong><p>cevap</p><Week bars={bars('turns', (n) => `${n} cevap`)} /><dl><div><dt>Çalışma</dt><dd>{span(sum('ms'))}</dd></div><div><dt>Token</dt><dd>{big(sum('tokens'))}</dd></div><div><dt>Üst üste</dt><dd>{`${u?.streak ?? 0} gün`}</dd></div></dl></section>
-      {files.length > 0 && <section><h3>Son dosyalar</h3>{files.map((e) => { const I = iconOf(e.path); return <button key={e.path} onClick={() => openTab(e.path)}><I size={14} /><em>{baseOf(e.path)}</em><small>{ago(e.mtime)}</small></button> })}</section>}</aside>}
+      {files.length > 0 && <section><h3>Son dosyalar</h3>{files.map((e) => { const I = iconOf(e.path); return <button key={e.path} data-cut onContextMenu={(x) => menu(x, fileItems(e.path))} onClick={() => openTab(e.path)}><I size={14} /><em>{baseOf(e.path)}</em><small>{ago(e.mtime)}</small></button> })}</section>}</aside>}
   </div></div>
 }

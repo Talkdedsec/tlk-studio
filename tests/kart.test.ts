@@ -32,7 +32,7 @@ test('tuvalde olmayan sohbet kart yapınca kendisiyle birlikte tuval kurulur, ik
 })
 test('özel sekmenin sohbeti rehberi alır, kendi dosyasını değiştirir, tuval açmaz', async () => {
   v.create('', 'Boş sekme', '.html', '<!-- atolye:bos -->'); const p = await c.tab('Boş sekme.html'), doc = JSON.parse(readFileSync(join(dir, p), 'utf8'))
-  expect(doc.instructions).toContain(CARD_GUIDE); expect(doc.instructions).toContain('hep bu dosyayı'); expect(chatGuide(p)).toContain(CARD_GUIDE); expect(await c.tab('Boş sekme.html')).toBe(p)
+  expect(doc.instructions).toContain(CARD_GUIDE); expect(doc.instructions).toContain('hep bu dosyayı'); expect(chatGuide(p)).toContain('konu: "kart"'); expect(await c.tab('Boş sekme.html')).toBe(p)
 })
 test('kartın içinden yalnız zararsız kısayollar geçer', () => {
   const keys: Record<string, string> = { palette: 'ctrl+k', full: 'f11', next: 'ctrl+tab', prev: 'ctrl+shift+tab', jump: 'ctrl+j', close: 'ctrl+w', theme: 'ctrl+alt+k' }

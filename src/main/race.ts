@@ -16,7 +16,7 @@ const save = (p: string, d: RaceDoc) => { vault.writeNow(p, JSON.stringify(d, nu
 /** Başlamadan önce klasörün uygunluğu; kaydedilmemiş dosyalar kopyalara girmez, kullanıcı bunu bilmeli. */
 export const check = async (p: string) => copies.look(vault.workdir(is(p)))
 const going = new Set<string>()
-export const start = async (p: string, text: string, who: Provider[]) => {
+export const start = async (p: string, text: string, who: Provider[], o: { level?: number } = {}) => {
   const d = get(p), job = String(text ?? '').trim(); if (going.has(p) || d.runs.length) throw new Error('Bu yarış zaten başladı')
   if (!job) throw new Error('Ne yapılacağını yaz'); if (who.length < 2 || who.length > 4) throw new Error('En az iki, en çok dört yapay zekâ seç')
   const have = providers(); for (const w of who) if (!have.some((x) => x.id === w && x.found)) throw new Error('Bu yapay zekâ bilgisayarda kurulu değil')
@@ -24,7 +24,7 @@ export const start = async (p: string, text: string, who: Provider[]) => {
   try {
     const l = await check(p); if (!l.ok) throw new Error(l.why)
     for (const w of who) {
-      const doc = chats.newDoc({ provider: w, model: getSettings().models[w] }), chat = vault.create(dirOf(p), `${baseOf(p)} · ${have.find((x) => x.id === w)!.name}`, '.chat', JSON.stringify(doc, null, 1))
+      const doc = chats.newDoc({ provider: w, model: getSettings().models[w], ...o }), chat = vault.create(dirOf(p), `${baseOf(p)} · ${have.find((x) => x.id === w)!.name}`, '.chat', JSON.stringify(doc, null, 1))
       made.push(chat); await chats.copy(chat, 'start'); await chats.mark(chat, { race: key })
     }
     save(p, { v: 1, id: key, text: job, runs: made.map((chat, i) => ({ chat, provider: who[i] })) }); emit({ type: 'vault' })

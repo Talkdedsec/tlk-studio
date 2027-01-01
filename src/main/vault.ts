@@ -2,7 +2,7 @@ import { EN } from '@shared/dil'
 import { shell } from 'electron'
 import { createHash } from 'crypto'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'path'
-import { promises as fs, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, realpathSync, rmSync, watch, type FSWatcher } from 'fs'
+import { promises as fs, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, realpathSync, rmSync, statSync, watch, type FSWatcher } from 'fs'
 import type { SearchHit, TrashItem, VaultEntry } from '@shared/types'
 import { emptyCanvas, extOf, id, mergeText, parseCanvas, fold } from '@shared/canvas'
 import { getSettings } from './settings'
@@ -12,7 +12,7 @@ import { low, put } from './disk'
 import * as granted from './granted'
 
 const KEEP = 3 * 864e5
-const SHOWN = new Set(['.canvas', '.chat', '.md', '.focus', '.html', '.term', '.sketch', '.pano', '.yaris', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'])
+export const SHOWN = new Set(['.canvas', '.chat', '.md', '.focus', '.html', '.term', '.sketch', '.pano', '.yaris', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'])
 export const HEAVY = new Set(['node_modules', '.git', '.next', 'dist', 'out', 'build', 'target', '.venv', '__pycache__', '.ssh', '.aws', '.gnupg', '.kube', '.docker'])
 /** Kasada yalnız bunlar gizlenir; “build” ya da “out” adlı klasör kullanıcının kendi klasörü olabilir. */
 const HIDE = new Set(['node_modules', '__pycache__'])
@@ -53,6 +53,11 @@ const safe = put
 const saveLinks = (l: Record<string, string>) => safe(linksFile(), JSON.stringify(l, null, 2))
 export const setLink = (dir: string, target: string | null) => { dir = canon(dir); const l = links(); if (target) l[dir] = target; else delete l[dir]; saveLinks(l); emit({ type: 'vault' }) }
 /** Dosyanın üstündeki en yakın bağlı klasör; yoksa kasa. */
+/** Terminal kartının açılacağı yer: çalışma klasörü ya da kartta yazan alt klasörü. */
+export const termDir = (p: string, dir?: unknown) => {
+  const b = workdir(p); if (typeof dir !== 'string' || !dir || isRemote(b)) return b
+  try { const r = realpathSync(b), f = realpathSync(resolve(r, dir)); return f.startsWith(r.endsWith(sep) ? r : r + sep) && statSync(f).isDirectory() ? f : b } catch { return b }
+}
 export const workdir = (p: string) => {
   const l = links()
   let d = p
@@ -70,7 +75,7 @@ const changed = () => { clearTimeout(tt); tt = setTimeout(() => emit({ type: 'va
 export const openVault = () => {
   mkdirSync(join(inner(), 'trash'), { recursive: true })
   watcher?.close()
-  for (const f of readdirSync(inner())) if (/^w-\w+\.tmp$/.test(f)) rmSync(join(inner(), f), { force: true })
+  for (const f of readdirSync(inner())) if (/^(w|ac)-\w+\.tmp$/.test(f)) try { rmSync(join(inner(), f), { recursive: true, force: true }) } catch { /* sonraki açılışta silinir */ }
   watcher = null
   try { watcher = watch(root(), { recursive: true }, (ev, name) => {
     if (!name) return changed()
@@ -109,6 +114,8 @@ export const free = (dir: string, name: string, ext: string) => {
 }
 export const create = (dir: string, name: string, ext: string, text: string) => {
   if (!SHOWN.has(ext)) throw new Error('Bu dosya türü açılamaz')
+  // Yazılan yolun klasörü yoksa açılır; gizli klasör açılmaz.
+  if (dir && !existsSync(abs(dir)) && !dir.split('/').some((x) => !x || x.startsWith('.'))) mkdirSync(abs(dir), { recursive: true })
   const p = free(dir, name, ext); writeNow(p, text); if (ext === '.chat') granted.note(p, JSON.parse(text)); return p
 }
 export const mkdir = async (dir: string, name: string) => { const p = free(dir, name, ''); await fs.mkdir(abs(p)); return p }
@@ -132,7 +139,7 @@ const relink = async (from: string, to: string | null) => {
   for (const c of await allCanvases()) {
     try {
       const raw = await read(c), d = JSON.parse(raw)
-      if (Array.isArray(d.nodes)) for (const n of d.nodes) if (n.file && fix(n.file)) n.file = fix(n.file)
+      if (Array.isArray(d.nodes)) for (const n of d.nodes) { if (n.file && fix(n.file)) n.file = fix(n.file); const k = n.atolye?.disk; if (k?.of && fix(k.of)) k.of = fix(k.of) }
       for (const x of [d.tasks, d.runs]) if (Array.isArray(x)) for (const t of x) if (t?.chat && fix(t.chat)) t.chat = fix(t.chat)
       if (d.pick && fix(d.pick)) d.pick = fix(d.pick)
       if (d.main) d.main = fix(d.main) ?? undefined

@@ -1,7 +1,7 @@
 import { CARDS } from '@shared/kit'
 import type { CanvasEdge, CanvasNode } from '@shared/types'
 import { dirOf } from '@shared/canvas'
-import { edit, get, loadCanvas, make, openTab } from './store'
+import { edit, fail, get, loadCanvas, make, openTab } from './store'
 
 type Kind = 'chat' | 'md' | 'html'
 interface Part { id: string; kind: Kind; name: string; at: [number, number, number, number]; text?: string }
@@ -23,15 +23,19 @@ export const LAYOUTS: Layout[] = [
     frames: [{ label: 'Bugün', at: [0, 0, 1310, 640], color: '#d86fae' }],
     parts: [{ id: 'a', kind: 'chat', name: 'Günün sohbeti', at: [30, 30, 440, 580] }, { id: 'b', kind: 'html', name: 'Bugün yapılacaklar', at: [500, 30, 380, 580], text: card('Yapılacaklar') }, { id: 'c', kind: 'html', name: 'Günlük sayaç', at: [910, 30, 370, 390], text: card('Günlük sayaç') }, { id: 'd', kind: 'md', name: 'Hızlı notlar', at: [910, 445, 370, 165], text: '# Hızlı notlar\n\n' }] }
 ]
+let going = false
+/** Aynı anda tek düzen kurulur; çift tıklama ikinci bir takım dosya açmaz. */
+const once = async <T,>(f: () => Promise<T>) => { if (going) return; going = true; try { return await f() } finally { going = false } }
 /** Düzeni boş tuvale kurar. */
-export const build = async (path: string, l: Layout) => {
+export const build = (path: string, l: Layout) => once(() => lay(path, l)).catch(fail)
+const lay = async (path: string, l: Layout) => {
   await loadCanvas(path); const ids: Record<string, string> = {}, nid = () => Math.random().toString(36).slice(2, 12), nodes: CanvasNode[] = l.frames.map((f) => ({ id: nid(), type: 'group', label: f.label, x: f.at[0], y: f.at[1], width: f.at[2], height: f.at[3], ...(f.color ? { color: f.color } : {}), ...(f.brief !== undefined ? { atolye: { flow: { brief: f.brief } } } : {}) }))
   for (const p of l.parts) { const file = await make(dirOf(path), p.kind, p.name, p.text); if (!file) return false; ids[p.id] = nid(); nodes.push({ id: ids[p.id], type: 'file', file, x: p.at[0], y: p.at[1], width: p.at[2], height: p.at[3] }) }
   edit(path, (d) => ({ nodes: [...d.nodes, ...nodes], edges: [...d.edges, ...(l.edges ?? []).map((e) => ({ ...e, id: nid(), fromNode: ids[e.fromNode], toNode: ids[e.toNode] }))] }))
   setTimeout(() => dispatchEvent(new CustomEvent('masa', { detail: path })), 80); return true
 }
 /** Yeni tuval açıp düzeni kurar. Açık duran boş tuval varsa onu kullanır. */
-export const start = async (l: Layout, dir = '') => { const now = ['Ana tuval.canvas', 'Main canvas.canvas'].find((x) => get().canv[x]) ?? '', p = !dir && now && !get().canv[now].doc.nodes.length ? now : await make(dir, 'canvas', l.name); if (p && (await build(p, l))) openTab(p) }
+export const start = (l: Layout, dir = '') => once(async () => { const now = ['Ana tuval.canvas', 'Main canvas.canvas'].find((x) => get().canv[x]) ?? '', p = !dir && now && !get().canv[now].doc.nodes.length ? now : await make(dir, 'canvas', l.name); if (p && (await lay(p, l))) openTab(p) })
 
 const Lines = ({ p }: { p: Part }) => { const [x, y, w, h] = p.at, m = 26, r = (dx: number, dy: number, W: number, H = 16, o = 0.22) => <rect key={`${dx}-${dy}`} x={x + dx} y={y + dy} width={W} height={H} rx={H / 2} fill="currentColor" opacity={o} />
   return <>{p.kind === 'chat' ? [r(w * 0.42, 74, w * 0.58 - m, 44, 0.16), r(m, 150, w * 0.7), r(m, 182, w * 0.52), h > 400 && r(w * 0.55, 232, w * 0.45 - m, 44, 0.16), h > 400 && r(m, 308, w * 0.62)] : p.id === 'c' && p.name.includes('sayaç') ? Array.from({ length: 9 }, (_, i) => <rect key={i} x={x + m + i * 35} y={y + h - 40 - (i * 13 + 40)} width={24} height={i * 13 + 40} rx={5} fill="var(--acc)" opacity={0.3 + i * 0.07} />) : [r(m, 66, w * 0.5, 24, 0.5), ...[0, 1, 2, 3].filter((i) => 120 + i * 42 < h - 30).map((i) => r(m + 40, 120 + i * 42, w * (0.55 - i * 0.06))), ...[0, 1, 2, 3].filter((i) => p.kind === 'html' && 114 + i * 42 < h - 30).map((i) => <rect key={'k' + i} x={x + m} y={y + 114 + i * 42} width={26} height={26} rx={7} fill="var(--acc)" opacity={i < 2 ? 0.85 : 0.22} />)]}</> }

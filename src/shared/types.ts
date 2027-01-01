@@ -55,6 +55,8 @@ export interface ChatDoc {
   /** Oturumun açıldığı klasör; değişirse oturum yeniden başlar. */
   at?: string
   role?: 'yardimci'
+  /** Alt sohbetin derinliği; boşsa kullanıcının sohbeti. */
+  level?: number
   summary?: string
   copy?: Copy
   messages: Message[]
@@ -86,7 +88,9 @@ export type ChatPatch = { path: string; meta?: Partial<Omit<ChatState, 'path' | 
 export type EdgeMode = 'every' | 'free' | 'all' | 'first' | 'some' | 'gather'
 export interface EdgeRule { mode?: EdgeMode; ask?: boolean; when?: string; /** Yalnız önceki adım hata verirse taşır. */ fail?: boolean; tries?: number; count?: number; secs?: number; delay?: number; has?: string; judge?: string }
 export interface FlowConf { brief?: string; fresh?: boolean; every?: 'hour' | 'day' | 'week'; at?: number; input?: string; judge?: string; /** Bir çalışmada en çok kaç ileti gidebilir; aşılınca akış durup sorar. */ max?: number; /** En çok kaç dakika çalışabilir. */ mins?: number; /** Bir çalışmada en çok kaç token harcanabilir. */ tokens?: number; /** Kullanıcının elle yazdığı iletinin cevabı da oklardan geçer. */ mine?: boolean; /** Akışı yöneten sohbet. */ chief?: string }
-export interface CanvasNode { id: string; type: 'file' | 'group' | 'link' | 'text'; x: number; y: number; width: number; height: number; color?: string; file?: string; url?: string; label?: string; text?: string; atolye?: { zoom?: number; flow?: FlowConf; folder?: string; /** Klasördeki yeni dosyalar çerçeveye kendiliğinden gelir. */ live?: boolean; /** Çerçeveye bir kez gelmiş dosyalar; kaldırılan geri gelmez. */ seen?: string[]; opacity?: number } }
+/** Çalışma klasöründeki dosya ya da klasörü canlı gösteren kart. of: klasörü belirleyen sohbet ya da tuval; line: gidilecek satır; peek: kartı açan klasör kartı; open: açık alt klasörler. */
+export interface DiskRef { of: string; path: string; dir?: boolean; line?: number; peek?: string; open?: string[] }
+export interface CanvasNode { id: string; type: 'file' | 'group' | 'link' | 'text'; x: number; y: number; width: number; height: number; color?: string; file?: string; url?: string; label?: string; text?: string; atolye?: { zoom?: number; flow?: FlowConf; folder?: string; /** Klasördeki yeni dosyalar çerçeveye kendiliğinden gelir. */ live?: boolean; /** Çerçeveye bir kez gelmiş dosyalar; kaldırılan geri gelmez. */ seen?: string[]; opacity?: number; /** Üst üste gelen kartlarda sıra; büyük olan üstte. */ z?: number; /** Yanlışlıkla taşınmasın. */ lock?: boolean; disk?: DiskRef } }
 export interface CanvasEdge { id: string; fromNode: string; toNode: string; fromSide?: Side; toSide?: Side; atolye?: EdgeRule }
 export interface CanvasDoc { nodes: CanvasNode[]; edges: CanvasEdge[] }
 export type FocusView = 'tiles' | 'free' | 'stage' | 'strip' | 'wall'
@@ -121,6 +125,10 @@ export interface Settings {
   lang?: 'tr' | 'en'
   /** Konuşma dili. */
   voice?: 'tr' | 'en' | 'auto'
+  /** Sesle konuşurken cevap okunsun; boşsa okunur. */
+  spoken?: boolean
+  /** Yeni açılan Yardımcı'nın yapay zekâsı ve modeli. */
+  helper?: { provider: Provider; model?: string }
   vault: string
   theme: 'dark' | 'light' | 'system'
   accent: string
@@ -151,6 +159,10 @@ export interface Settings {
   /** Sohbetler içteki tarayıcıyı kullanabilir (boşsa açık) ve kullanıcının kendi tarayıcısını kullanabilir (boşsa kapalı). */
   webIn?: boolean
   webMine?: boolean
+  /** Bilgisayardaki başka programları kim kullanabilir (boşsa hiçbiri). */
+  pc?: 'off' | 'helper' | 'all'
+  /** Küçük Yardımcı penceresini her yerden açan tuşlar; 'off' kapalı. */
+  quickKey?: string
   /** Sohbetler programı yönetebilir: tuval, not, kart, başka sohbet (boşsa açık). */
   studio?: boolean
   /** Yeni sohbet adını ilk iletiden alsın (boşsa açık). */
@@ -219,7 +231,7 @@ export interface Api {
     pickFolder(): Promise<string | null>
     pickVault(): Promise<string | null>
     pickWallpaper(): Promise<string | null>
-    reveal(path: string): Promise<void>
+    reveal(path: string): Promise<void>; launch(path: string): Promise<void>; abs(path: string): Promise<string>
     search(q: string): Promise<SearchHit[]>
   }
   chat: {
@@ -255,15 +267,15 @@ export interface Api {
     compact(path: string): Promise<void>
     list(): Promise<{ path: string; status: ChatStatus; ts: number; last: string }[]>
   }
-  files: { list(of: string, dir: string): Promise<FileRow[]>; read(of: string, p: string, since?: number): Promise<{ path: string; text?: string; image?: string; mtime: number; big?: boolean; /** UTF-8 değil: yalnız okunur. */ old?: boolean; same?: boolean }>; write(of: string, p: string, text: string, mtime: number): Promise<number>; find(of: string, p: string): Promise<{ path: string; line?: number } | null>; changes(of: string): Promise<{ path: string; state: string }[]>; diff(of: string, p: string): Promise<string>; editor(of: string, p: string, line?: number): Promise<void>; match(of: string, q: string): Promise<FileRow[]>; pictures(of: string, list: string[]): Promise<string[]> }
+  files: { list(of: string, dir: string): Promise<FileRow[]>; read(of: string, p: string, since?: number): Promise<{ path: string; text?: string; image?: string; mtime: number; big?: boolean; /** UTF-8 değil: yalnız okunur. */ old?: boolean; same?: boolean }>; write(of: string, p: string, text: string, mtime: number): Promise<number>; find(of: string, p: string): Promise<{ path: string; line?: number } | null>; changes(of: string): Promise<{ path: string; state: string }[]>; diff(of: string, p: string): Promise<string>; editor(of: string, p: string, line?: number): Promise<void>; match(of: string, q: string): Promise<FileRow[]>; pictures(of: string, list: string[]): Promise<string[]>; info(of: string, p: string): Promise<{ abs: string; dir: boolean; size: number; mtime: number; remote?: boolean; runs?: boolean }>; /** Diskteki tam yollar; uzaktaysa sunucu:yol. */ where(of: string, l: string[]): Promise<string[]>; show(of: string, p: string): Promise<void>; launch(of: string, p: string): Promise<void>; make(of: string, dir: string, name: string, folder?: boolean): Promise<string>; rename(of: string, p: string, name: string): Promise<string>; move(of: string, p: string, dir: string): Promise<string>; twin(of: string, p: string): Promise<string>; trash(of: string, p: string): Promise<void>; /** ok verilmezse dışarıdan gelen kopyalanmaz, yalnız adı döner. */ bring(of: string, dir: string, from: string[], ok?: boolean): Promise<{ path: string; dir: boolean; out: boolean }[]> }
   skills: { list(): Promise<Skill[]>; sources(): Promise<{ id: string; name: string; count: number }[]>; read(id: string): Promise<string>; save(name: string, text: string): Promise<void>; remove(id: string): Promise<void>; toggle(id: string, on: boolean): Promise<Settings>; import(): Promise<number>; folder(): Promise<string | null> }
-  board: { add(path: string, l: { title: string; text?: string; issue?: Task['issue'] }[]): Promise<Task[]>; edit(path: string, id: string, x: { title?: string; text?: string }): Promise<void>; move(path: string, id: string, col: Task['col'], before?: string): Promise<void>; remove(path: string, id: string): Promise<void>; copies(path: string, on: boolean): Promise<void>; start(path: string, id: string, p?: Provider): Promise<string> }
+  board: { add(path: string, l: { title: string; text?: string; issue?: Task['issue'] }[]): Promise<Task[]>; edit(path: string, id: string, x: { title?: string; text?: string }): Promise<void>; move(path: string, id: string, col: Task['col'], before?: string): Promise<void>; /** Dönen anahtarla görev geri getirilir. */ remove(path: string, id: string): Promise<string>; restore(key: string): Promise<void>; copies(path: string, on: boolean): Promise<void>; start(path: string, id: string, p?: Provider): Promise<string> }
   race: { check(path: string): Promise<{ ok: boolean; why?: string; dirty: number }>; start(path: string, text: string, who: Provider[]): Promise<void>; stop(path: string): Promise<void>; pick(path: string, chat?: string): Promise<{ files: number; left: string[] }> }
   github: { issues(path: string): Promise<{ repo: string; list: Issue[] }>; preview(chat: string): Promise<Outgoing>; send(chat: string, title: string, body: string, mark: string): Promise<{ url: string }> }
   usage: { get(): Promise<Usage>; day(d?: string): Promise<DaySum>; limits(): Promise<Limit[]>; load(): Promise<{ total: number; free: number; own: number; cpu: number; agents: string[] }>; /** Ajanların tuttuğu bellek; 'codex:' ortak süreçtir. */ memory(): Promise<{ path: string; bytes: number }[]>; rest(path: string): Promise<void> }
   customs: { save(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<Settings>; remove(id: Provider): Promise<Settings>; /** Bağlantıyı dener. */ test(c: Omit<Custom, 'id'> & { id?: Provider }, key?: string): Promise<{ ok: boolean; chat?: boolean; models?: number; names?: string[]; why?: string }> }
   card: { get(path: string): Promise<unknown>; set(path: string, data: unknown): Promise<void>; send(path: string, text: string): Promise<string>; /** Yapay zekâya sorar, cevabını verir. */ ask(path: string, text: string): Promise<string>; emit(path: string, text: string): Promise<boolean>; fresh(path: string): Promise<FreshInfo | null>; allow(path: string, hash: string, every: number): Promise<void>; forbid(path: string): Promise<void>; refresh(path: string): Promise<void> }
-  workspace: { export(): Promise<string | null>; import(): Promise<string | null> }
+  workspace: { export(): Promise<string | null>; import(): Promise<string | null>; state(): Promise<WorkState | null>; cancel(): Promise<void> }
   /** Pencerenin verilen parçasını resim olarak kaydettirir. */
   copy(text: string): Promise<void>
   copied(): Promise<string>
@@ -278,6 +290,8 @@ export interface Api {
   plugins: { list(): Promise<Plugin[]>; /** Donan ekran yenilendiyse bir kez doğru döner. */ stuck(): Promise<boolean>; install(): Promise<Plugin | null>; toggle(id: string, on: boolean): Promise<Settings>; remove(id: string): Promise<Settings>; sample(): Promise<string>; /** Programla gelen hazır eklentiler. */ ready(): Promise<Plugin[]>; add(id: string): Promise<Plugin>; /** Modu tek dosya olarak kaydeder. */ share(id: string): Promise<string | null>; /** Dosyadan mod kurar. */ open(): Promise<Plugin | null>; back(id: string): Promise<Plugin>; get(id: string): Promise<unknown>; set(id: string, data: unknown): Promise<void>; ask(id: string, text: string): Promise<string>; fetch(id: string, url: string, o?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<{ status: number; text: string }>; /** Komutu kullanıcıya sorup kasada çalıştırır. */ run(id: string, cmd: string): Promise<{ code: number | null; text: string }> }
   remote: { get(): Promise<RemoteState>; toggle(on: boolean): Promise<RemoteState>; renew(): Promise<RemoteState>; unpair(id: string): Promise<RemoteState> }
   openWindow(path: string): Promise<void>
+  /** Küçük Yardımcı penceresi; kısayolun alınıp alınamadığını döner. */
+  quick(act: 'open' | 'hide' | 'main' | 'state', /** 'main' ile: ana pencerede açılacak şey. */ job?: QuickJob): Promise<boolean>
   /** Programı yeniden başlatır (dil değişince). */
   restart(): Promise<void>
   /** Sesle yazma: 16 kHz tek kanal WAV verilir, metin döner. */
@@ -300,7 +314,17 @@ export interface Api {
   pathOf(f: File): string
   on(cb: (e: AppEvent) => void): () => void
 }
+/** Küçük Yardımcı penceresinin ana pencereye devrettiği iş. */
+export type QuickJob =
+  | { is: 'sekme'; path: string; right?: boolean; /** Yeni sohbetin henüz kaydedilmemiş taslağı. */ text?: string }
+  | { is: 'goster' | 'gecmis' | 'gonder'; path: string }
+  | { is: 'dosya'; of: string; path: string; line?: number }
+  | { is: 'ayar'; page: string }
+  | { is: 'kur'; id: Provider }
+/** Süren dışa (out) ya da içe aktarma. n/of: dosya, got/size: bayt; of 0 iken dosyalar sayılıyor. */
+export interface WorkState { out: boolean; n: number; of: number; got: number; size: number; stop?: boolean }
 export type AppEvent =
+  | { type: 'workspace'; state: WorkState | null }
   | { type: 'chat'; patch: ChatPatch }
   | { type: 'vault' }
   | { type: 'mods' }
@@ -312,6 +336,9 @@ export type AppEvent =
   | { type: 'term'; id: string; data: string }
   | { type: 'termExit'; id: string }
   | { type: 'flow'; state: FlowState }
+  | { type: 'ekran'; is: string; path?: string; what?: string }
+  /** Yalnız ana pencereye gider. */
+  | { type: 'is'; job: QuickJob }
   | { type: 'goto'; path: string; focus?: boolean; /** Yanına konduğu sohbet; ikisi birlikte gösterilir. */ near?: string }
   | { type: 'settings'; settings: Settings }
   /** Ajan içteki tarayıcıda sayfa açtı ya da kapattı. */

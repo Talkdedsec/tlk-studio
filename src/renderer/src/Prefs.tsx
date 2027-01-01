@@ -2,11 +2,12 @@ import { keyText } from './os'
 import { dec, EN, pct } from '@shared/dil'
 import { Bot as Logo } from './Bot'
 import { VoiceRows } from './Voice'
+import { HelperPage } from './Talk'
 import { Fragment, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, Bot, ChartColumn, Check, FolderOpen, FolderPlus, Gauge, Keyboard, MessageSquare, Palette, Plug, Plus, Puzzle, Smartphone, Wand2, X } from './icons'
+import { Bell, Bot, ChartColumn, Check, FolderOpen, FolderPlus, Gauge, Keyboard, MessageSquare, Palette, Plug, Plus, Puzzle, Smartphone, Sparkles, Wand2, X } from './icons'
 import { AUTO, INKS, byHour, sceneOf } from '@shared/wallnames'
 import { PIXWALLS, PixScene } from './Wall'
-import type { NewVersion, Permission, Provider, Settings } from '@shared/types'
+import type { NewVersion, Permission, Provider, Settings, WorkState } from '@shared/types'
 import { baseOf, fold } from '@shared/canvas'
 import { api, attempt, beep, loadModels, patchSettings, prompt, sure, toast, useS } from './store'
 import { ACTS, comboOf, keyOf, nice } from './keys'
@@ -18,7 +19,7 @@ import { Skills } from './Skills'
 import { Usage } from './Usage'
 
 const PERMS: [Permission, string][] = [['ask', 'Önce sor'], ['edits', 'Düzenleyebilir'], ['auto', 'Oto'], ['full', 'Sınırsız'], ['read', 'Salt okunur']]
-export const Seg = <T extends string>({ v, of, on }: { v: T; of: [T, ReactNode][]; on: (v: T) => void }) => <div className="seg wrap">{of.map(([k, l]) => <button key={k} className={k === v ? 'on' : ''} onClick={() => on(k)}>{l}</button>)}</div>
+export const Seg = <T extends string>({ v, of, on }: { v: T; of: [T, ReactNode][]; on: (v: T) => void }) => <div className="seg wrap" role="group" aria-label={useContext(Name) || undefined}>{of.map(([k, l]) => <button key={k} aria-pressed={k === v} className={k === v ? 'on' : ''} onClick={() => on(k)}>{l}</button>)}</div>
 const Name = createContext('')
 const Row = ({ t, d, children }: { t: ReactNode; d?: string; children?: ReactNode }) => <Name.Provider value={typeof t === 'string' ? t : ''}><div className="set"><div><b>{t}</b>{d && <small>{d}</small>}</div>{children}</div></Name.Provider>
 const Tick = ({ v, on }: { v: boolean; on: (v: boolean) => void }) => <input type="checkbox" role="switch" aria-label={useContext(Name)} className="switch" checked={v} onChange={(e) => on(e.target.checked)} />
@@ -28,13 +29,13 @@ const Ai = () => { const provs = useS((x) => x.providers); return <><p className
   {provs.map((p) => <Row key={p.id} t={<><i className={`dot ${p.found ? 'ok' : ''}`} /><Logo id={p.id} size={26} />{p.name}</>} d={p.found ? p.path : `Kurulu değil · ${p.hint}`}>{!p.found && p.hint && !p.id.startsWith('ozel-') && <button className="pri" onClick={() => useS.setState({ kur: p.id })}>Kur</button>}{!p.found && p.hint && <button onClick={() => void api.copy(p.hint).then(() => toast('Kurulum komutu kopyalandı'))}>Komutu kopyala</button>}</Row>)}<Customs /><Accounts /></> }
 const Chats = () => {
   const s = useS((x) => x.settings), provs = useS((x) => x.providers), models = useS((x) => x.models), [ins, setIns] = useState(s.instructions)
-  useEffect(() => loadModels(s.provider), [s.provider])
+  useEffect(() => loadModels(s.provider), [s.provider]); const have = provs.filter((p) => p.found)
   return <><p className="dim">Yeni açılan sohbetler bu ayarlarla başlar. Açık sohbetler değişmez.</p>
-    <Row t="Yapay zekâ"><Seg<Provider> v={s.provider} of={provs.filter((p) => p.found).map((p) => [p.id, <><Logo id={p.id} size={15} />{p.name}</>])} on={(provider) => put({ provider })} /></Row>
-    <Row t={`${nameOf(s.provider)} modeli`}><select value={s.models[s.provider] ?? ''} onChange={(e) => put({ models: { ...s.models, [s.provider]: e.target.value || undefined } })}><option value="">Varsayılan</option>{models[s.provider]?.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Row>
+    <Row t="Yapay zekâ">{!have.length ? <small className="dim">Kurulu yapay zekâ yok</small> : <Seg<Provider> v={s.provider} of={have.map((p) => [p.id, <><Logo id={p.id} size={15} />{p.name}</>])} on={(provider) => put({ provider })} />}</Row>
+    <Row t={`${nameOf(s.provider)} modeli`}><select aria-label={`${nameOf(s.provider)} modeli`} value={s.models[s.provider] ?? ''} onChange={(e) => put({ models: { ...s.models, [s.provider]: e.target.value || undefined } })}><option value="">Varsayılan</option>{models[s.provider]?.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Row>
     <Row t="Yetki"><Seg v={s.permission} of={PERMS.filter(([k]) => k !== 'auto' || s.provider === 'claude' || s.permission === 'auto')} on={(permission) => put({ permission })} /></Row>
     <Row t="Sohbete kendiliğinden ad ver" d="“Yeni sohbet” adı, ilk iletinin başlığıyla değişir."><Tick v={s.autoName !== false} on={(autoName) => put({ autoName })} /></Row>
-    <div className="set col"><b>Her sohbetin uyacağı talimatlar</b><textarea rows={5} value={ins} placeholder="Örnek: Türkçe cevap ver. Dosya silmeden önce sor." onChange={(e) => setIns(e.target.value)} onBlur={() => ins !== s.instructions && put({ instructions: ins })} /></div></>
+    <div className="set col"><b>Her sohbetin uyacağı talimatlar</b><textarea rows={5} value={ins} placeholder="Örnek: Türkçe cevap ver. Dosya silmeden önce sor." onChange={(e) => setIns(e.target.value)} onBlur={() => { if (ins !== s.instructions) { put({ instructions: ins }); toast('Talimatlar kaydedildi') } }} /></div></>
 }
 /** Paylaşılabilen görünüm ayarları; kasa yolu ya da kendi resmin girmez. */
 const LOOK: Partial<Settings> = { theme: 'dark', accent: '#B6FF00', scale: 1, text: 15, density: 'normal', grid: 'dots', wallpaper: AUTO, tone: undefined, cell: undefined, power: undefined, dim: 0.35, dots: true, still: false, calm: false, skin: undefined }
@@ -75,11 +76,11 @@ const Notices = () => { const s = useS((x) => x.settings), ev = s.events ?? {}, 
 const Keys = () => {
   const mine = useS((x) => x.settings.keys) ?? {}, [on, setOn] = useState<string | null>(null)
   return <><p className="dim">Değiştirmek için kısayola tıkla, yeni tuşlara bas. Vazgeçmek için Esc.</p>
-    {Object.entries(ACTS).map(([id, a]) => <Row key={id} t={a.label}><div className="row" data-keys>{mine[id] && <button onClick={() => { const { [id]: _, ...keys } = mine; put({ keys }) }}>Varsayılan</button>}<button className={`kbd ${on === id ? 'lit' : ''}`} onClick={() => setOn(id)} onBlur={() => setOn(null)} onKeyDown={(e) => {
+    {Object.entries(ACTS).map(([id, a]) => <Row key={id} t={a.label}><div className="row" data-keys>{mine[id] && <button onClick={() => { const { [id]: _, ...keys } = mine, used = Object.keys(ACTS).find((x) => x !== id && keyOf(x) === a.key); if (used) return toast(`${nice(a.key)} zaten “${ACTS[used].label}” için kullanılıyor`); put({ keys }) }}>Varsayılan</button>}<button className={`kbd ${on === id ? 'lit' : ''}`} onClick={() => setOn(id)} onBlur={() => setOn(null)} onKeyDown={(e) => {
       if (on !== id) return; e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') return setOn(null); const c = comboOf(e); if (!c) return
-      if (!/ctrl|alt|^f\d+$/.test(c)) return toast(keyText('Ctrl ya da Alt ile bir tuş seç')); if (/^ctrl\+[acvxyz]$/.test(c)) return toast(`${nice(c)} kopyalama ve geri alma için ayrılmış`); const used = Object.keys(ACTS).find((x) => x !== id && keyOf(x) === c); if (used) return toast(`${nice(c)} zaten “${ACTS[used].label}” için kullanılıyor`)
+      if (!/ctrl|alt|^f\d+$/.test(c)) return toast(keyText('Ctrl ya da Alt ile bir tuş seç')); if (/^ctrl\+[acvxyz]$/.test(c)) return toast(`${nice(c)} kopyalama ve geri alma için ayrılmış`); if (/^(alt\+[1-9]|(shift\+)?f6|f2|ctrl\+alt\+shift\+m)$/.test(c)) return toast(`${nice(c)} programın kendi işi için ayrılmış`); const used = Object.keys(ACTS).find((x) => x !== id && keyOf(x) === c); if (used) return toast(`${nice(c)} zaten “${ACTS[used].label}” için kullanılıyor`)
       put({ keys: { ...mine, [id]: c } }); setOn(null) }}>{on === id ? 'Tuşlara bas…' : nice(keyOf(id))}</button></div></Row>)}
-    <h3>Tuvalde</h3><p className="dim">{keyText('Çift tık: sohbet · Boşluk ile sürükle: gez · Ctrl ile kaydır: yakınlaş · Ctrl+G: çerçeve · Ctrl+F: bul · Ctrl+Z / Ctrl+Y: geri al, yinele · Delete: kaldır')}</p></>
+    <h3>Tuvalde</h3><p className="dim">{keyText('Çift tık: sohbet · Boşluk ile sürükle: gez · Ctrl ile kaydır: yakınlaş · Ctrl+G: çerçeve · Ctrl+D: çoğalt · Ctrl+X / C / V: kes, kopyala, yapıştır · F2: yeniden adlandır · Ctrl+F: bul · Ctrl+Z / Ctrl+Y: geri al, yinele · Delete: kaldır')}</p></>
 }
 const System = () => {
   const s = useS((x) => x.settings), [l, setL] = useState<{ total: number; free: number; own: number; cpu: number; agents: string[] } | null>(null), gb = (n: number) => dec((n / 1e9).toFixed(1))
@@ -100,12 +101,14 @@ const System = () => {
 const Memory = () => { const [l, set] = useState<{ path: string; bytes: number }[] | null>(null), run = useRef(false), read = () => { if (run.current) return; run.current = true; void api.usage.memory().then(set, () => set([])).finally(() => { run.current = false }) }; useEffect(() => { read(); const t = setInterval(read, 8000); return () => clearInterval(t) }, [])
   return <div className="set col"><b>Yapay zekâların belleği</b>{!l ? <small>Ölçülüyor…</small> : !l.length ? <small>Şu an açık yapay zekâ yok.</small> : l.map((x) => <div key={x.path} className="row"><span className="grow">{x.path === 'codex:' ? 'Codex (bütün sohbetler için ortak)' : x.path ? baseOf(x.path) : 'Arka plan işi'}</span><small>{Math.round(x.bytes / 1e6)} MB</small>{x.path && x.path !== 'codex:' && <button title="Yapay zekâyı kapat; konuşma kalır, yeni iletide sürer" onClick={() => void attempt(api.usage.rest(x.path)).then(read)}>Durdur</button>}</div>)}</div> }
 const Data = () => {
-  const s = useS((x) => x.settings), [cmd, setCmd] = useState<string | null>(null)
+  const s = useS((x) => x.settings), [cmd, setCmd] = useState<string | null>(null), [w, setW] = useState<WorkState | null>(null), mb = (n: number) => Math.ceil(n / 1e6)
+  useEffect(() => { void api.workspace.state().then((x) => setW(x ?? null), () => {}); return api.on((e) => { if (e.type === 'workspace') setW(e.state) }) }, [])
+  const going = !w ? '' : w.stop ? 'Durduruluyor…' : !w.out ? `Açılıyor: ${pct(Math.floor(w.got / (w.size || 1) * 100))}, ${w.n} dosya` : !w.of ? `Hazırlanıyor… ${w.n} dosya bulundu` : `Kaydediliyor: ${Math.min(w.n, w.of)} / ${w.of} dosya, ${mb(Math.min(w.got, w.size))} / ${mb(w.size)} MB`, quit = <button disabled={w?.stop} onClick={() => void attempt(api.workspace.cancel())}>Vazgeç</button>
   return <><Row t="Dosyaları kendiliğinden kaydet" d="Yan paneldeki düzenleyicide yazmayı bırakınca kaydeder."><Tick v={!!s.autoSave} on={(autoSave) => put({ autoSave })} /></Row>
     <Row t="Dosyaları açan düzenleyici" d="Bilgisayarında kurulu olmalı."><Seg v={s.editor ?? 'vscode'} of={[['vscode', 'VS Code'], ['cursor', 'Cursor'], ['windsurf', 'Windsurf'], ['zed', 'Zed'], ['folder', 'Klasörde göster']]} on={(editor) => put({ editor })} /></Row>
-    <Row t="Kasa klasörü" d={s.vault}><button onClick={() => void attempt(api.vault.pickVault())}>Başka klasör seç…</button></Row>
-    <Row t="Çalışma alanını dışa aktar" d="Bütün sohbet, not, kart ve tuvaller tek dosyada. Bağlı proje klasörleri ve anahtarlar dışa aktarılmaz."><button onClick={() => void attempt(api.workspace.export()).then((f) => f && toast('Çalışma alanı kaydedildi'))}>Kaydet…</button></Row>
-    <Row t="Çalışma alanını içe aktar" d="Yeni bir klasöre açılır, var olanlara dokunmaz. Yalnız güvendiğin dosyayı aç."><button onClick={() => void attempt(api.workspace.import()).then((d) => d && toast(`${d} klasörüne açıldı`))}>Dosya seç…</button></Row>
+    <Row t="Kasa klasörü" d={s.vault}><button disabled={!!w} onClick={() => void attempt(api.vault.pickVault())}>Başka klasör seç…</button></Row>
+    <Row t="Çalışma alanını dışa aktar" d={w?.out ? going : 'Bütün sohbet, not, kart ve tuvaller tek dosyada. Bağlı proje klasörleri ve anahtarlar dışa aktarılmaz.'}>{w?.out ? quit : <button disabled={!!w} onClick={() => void attempt(api.workspace.export()).then((f) => f && toast('Çalışma alanı kaydedildi'))}>Kaydet…</button>}</Row>
+    <Row t="Çalışma alanını içe aktar" d={w && !w.out ? going : 'Yeni bir klasöre açılır, var olanlara dokunmaz. Yalnız güvendiğin dosyayı aç.'}>{w && !w.out ? quit : <button disabled={!!w} onClick={() => void attempt(api.workspace.import()).then((d) => d && toast(`${d} klasörüne açıldı`))}>Dosya seç…</button>}</Row>
     <Row t="Dışarıdaki Claude Code TLK Studio’yu yönetebilsin" d="Yalnız bu bilgisayardan ve anahtarla. Yetkisi “Düzenleyebilir” düzeyindedir; silme gibi işlerde burada sana sorulur."><Tick v={!!s.external} on={(v) => void attempt(api.external(v)).then((r) => { if (r !== undefined) { setCmd(r?.command ?? null); useS.setState((q) => ({ settings: { ...q.settings, external: v } })) } })} /></Row>
     {s.external && <div className="row"><button onClick={() => void attempt(api.external(true)).then((r) => { const c = r?.command ?? cmd; if (c) void api.copy(c).then(() => toast('Komut kopyalandı. İçinde anahtar var, paylaşma.')) })}>Bağlama komutunu kopyala</button></div>}
     <Allowed />
@@ -122,17 +125,26 @@ const Version = () => {
 }
 const Allowed = () => { const [l, set] = useState<{ cwd: string; cmd: string }[]>([]); useEffect(() => { void api.flow.allowed().then(set, () => {}) }, []); return <Row t="Sorulmadan çalışan akış komutları" d={l.length ? l.map((x) => x.cmd).join(' · ') : 'Yok. Her komut önce sana sorulur.'}><button disabled={!l.length} onClick={() => void attempt(api.flow.allowed(true)).then((r) => r && set(r))}>İzinleri geri al</button></Row> }
 const PAGES: [string, string, string, () => ReactNode][] = [
-  ['ai', 'Yapay zekâlar', 'claude codex gemini copilot opencode ollama openrouter openai deepseek mistral groq api anahtar model hesap giriş özel program', Ai], ['chats', 'Yeni sohbetler', 'model yetki izin talimat varsayılan', Chats], ['skills', 'Beceriler', 'skill komut hazır talimat', Skills], ['servers', 'Bağlantılar', 'mcp araç notion linear github veritabanı tarayıcı browser chrome brave web', Servers], ['bring', 'İçeri taşı', 'getir aktar import beceri skill mcp api anahtar claude desktop codex cursor vscode windsurf ollama', Bring],
-  ['look', 'Görünüm', 'dil language ingilizce türkçe english tema renk koyu açık boyut ızgara arka plan duvar', Look], ['notify', 'Bildirim ve ses', 'bildirim ses çan haber sesle yazma dikte mikrofon konuşma', Notices], ['keys', 'Kısayollar', 'tuş klavye', Keys], ['plugins', 'Modlar', 'mod eklenti görünüm komut', Mods], ['remote', 'Telefon', 'telefon uzaktan karekod', Remote],
-  ['usage', 'Kullanım', 'istatistik token hak limit', Usage], ['system', 'Başarım', 'bellek işlemci uyku tepsi açılış başlat uyanık sürüm güncelleme', System], ['data', 'Dosyalar', 'kasa dışa içe aktar yedek claude code yönet tur', Data]
+  ['ai', 'Yapay zekâlar', 'claude codex gemini copilot opencode ollama openrouter openai deepseek mistral groq api anahtar model hesap giriş özel program', Ai], ['chats', 'Yeni sohbetler', 'model yetki izin talimat varsayılan', Chats], ['helper', 'Yardımcı', 'asistan model sesle konuş mikrofon sesli oku yetki', HelperPage], ['skills', 'Beceriler', 'skill komut hazır talimat', Skills], ['servers', 'Bağlantılar', 'mcp araç notion linear github veritabanı tarayıcı browser chrome brave web', Servers], ['bring', 'İçeri taşı', 'getir aktar import beceri skill mcp api anahtar claude desktop codex cursor vscode windsurf ollama', Bring],
+  ['look', 'Görünüm', 'dil language ingilizce türkçe english tema renk koyu açık boyut ızgara arka plan duvar vurgu yoğunluk yazı hareket mürekkep nokta resim video paylaş sıfırla', Look], ['notify', 'Bildirim ve ses', 'bildirim ses çan haber sesle yazma dikte mikrofon konuşma', Notices], ['keys', 'Kısayollar', 'tuş klavye', Keys], ['plugins', 'Modlar', 'mod eklenti görünüm komut', Mods], ['remote', 'Telefon', 'telefon uzaktan karekod', Remote],
+  ['usage', 'Kullanım', 'istatistik token hak limit', Usage], ['system', 'Başarım', 'bellek işlemci uyku tepsi açılış başlat uyanık sürüm güncelleme pil tasarruf ekran kartı boştaki', System], ['data', 'Dosyalar', 'kasa dışa içe aktar yedek claude code yönet tur düzenleyici vscode cursor kaydet izin tanıtım', Data]
 ]
 const GROUPS: Record<string, string> = { ai: 'Yapay zekâ', look: 'Program', remote: 'Bu bilgisayar' }
-const ICONS: Record<string, typeof X> = { ai: Bot, chats: MessageSquare, skills: Wand2, servers: Plug, bring: FolderPlus, look: Palette, notify: Bell, keys: Keyboard, plugins: Puzzle, remote: Smartphone, usage: ChartColumn, system: Gauge, data: FolderOpen }
+const ICONS: Record<string, typeof X> = { ai: Bot, chats: MessageSquare, helper: Sparkles, skills: Wand2, servers: Plug, bring: FolderPlus, look: Palette, notify: Bell, keys: Keyboard, plugins: Puzzle, remote: Smartphone, usage: ChartColumn, system: Gauge, data: FolderOpen }
+const hit = (p: (typeof PAGES)[number], q: string) => { const t = fold(p[1] + ' ' + p[2]); return fold(q).split(/\s+/).every((w) => t.includes(w)) }
 export const Prefs = () => {
-  const on = useS((s) => s.prefs), page = useS((s) => s.page), [q, setQ] = useState('')
-  useEffect(() => { if (on) { setQ(''); void api.agents.providers().then((providers) => useS.setState({ providers })) } }, [on])
+  const on = useS((s) => s.prefs), page = useS((s) => s.page), [q, setQ] = useState(''), nav = useRef<HTMLElement>(null), form = useRef<Element | null>(null)
+  useEffect(() => { void nav.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }) }, [on, page])
+  useEffect(() => { if (on) { setQ(''); void api.agents.providers().then((providers) => useS.setState({ providers }), () => {}) } }, [on])
   if (!on) return null
-  const close = () => { (document.activeElement as HTMLElement | null)?.blur(); useS.setState({ prefs: false }) }, list = PAGES.filter((p) => !q || fold(p[1] + ' ' + p[2]).includes(fold(q))), cur = PAGES.find((p) => p[0] === page) ?? PAGES[0], P = cur[3]
-  return <div className="veil" tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }} onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><div className="prefbox"><nav><input autoFocus placeholder="Ayar ara" value={q} onChange={(e) => { setQ(e.target.value); const h = PAGES.find((p) => fold(p[1] + ' ' + p[2]).includes(fold(e.target.value))); if (e.target.value && h) useS.setState({ page: h[0] }) }} />{list.map((p) => <Fragment key={p[0]}>{!q && GROUPS[p[0]] && <h6>{GROUPS[p[0]]}</h6>}<button className={p[0] === cur[0] ? 'on' : ''} onClick={() => useS.setState({ page: p[0] })}>{(() => { const I = ICONS[p[0]]; return <I size={15} /> })()}{p[1]}</button></Fragment>)}{!list.length && <small className="pad">Bulunamadı</small>}</nav>
-    <div className="prefs" key={cur[0]}><div className="row"><h2>{cur[1]}</h2><span className="grow" /><button title="Kapat" onClick={close}><X size={15} /></button></div><P /></div></div></div>
+  const close = () => { (document.activeElement as HTMLElement | null)?.blur(); useS.setState({ prefs: false }) }, list = PAGES.filter((p) => hit(p, q)), cur = PAGES.find((p) => p[0] === page) ?? PAGES[0], P = cur[3]
+  // Doldurulan form kaydedilmeden kapanacaksa önce sorulur.
+  const dirty = () => !!form.current?.isConnected, leave = (go: () => void) => (dirty() ? sure('Yazdıkların silinsin mi?', 'Sil', () => { form.current = null; go() }, 'Açık formda kaydetmediğin bilgiler var.') : go()), turn = (p: string) => { if (p !== cur[0]) leave(() => useS.setState({ page: p })) }
+  const step = (e: React.KeyboardEvent<HTMLElement>) => {
+    const box = e.target instanceof HTMLInputElement, d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (box && e.key === 'Enter') { e.preventDefault(); return e.currentTarget.parentElement?.querySelector<HTMLElement>('.prefs :is(.set,.form,.row:not(:first-child)) :is(button,input,select,textarea):not(:disabled)')?.focus() }
+    if (!d || !list.length) return; e.preventDefault(); const n = (list.findIndex((p) => p[0] === cur[0]) + d + list.length) % list.length; turn(list[n][0]); if (!box) e.currentTarget.querySelectorAll('button')[n]?.focus()
+  }
+  return <div className="veil" tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); leave(close) } }} onInput={(e) => { form.current = (e.target as Element).closest('.form') ?? form.current }} onPointerDown={(e) => { if (e.target === e.currentTarget) leave(close) }}><div className="prefbox" role="dialog" aria-modal="true" aria-label="Ayarlar"><nav ref={nav} onKeyDown={step}><input autoFocus placeholder="Ayar ara" value={q} onChange={(e) => { setQ(e.target.value); const h = PAGES.find((p) => hit(p, e.target.value)); if (e.target.value.trim() && h && !dirty()) useS.setState({ page: h[0] }) }} />{list.map((p) => <Fragment key={p[0]}>{!q && GROUPS[p[0]] && <h6>{GROUPS[p[0]]}</h6>}<button className={p[0] === cur[0] ? 'on' : ''} aria-current={p[0] === cur[0] ? 'page' : undefined} onClick={() => turn(p[0])}>{(() => { const I = ICONS[p[0]]; return <I size={15} /> })()}{p[1]}</button></Fragment>)}{!list.length && <small className="pad">Bulunamadı</small>}</nav>
+    <div className="prefs" key={cur[0]}><div className="row"><h2>{cur[1]}</h2><span className="grow" /><button title="Kapat" onClick={() => leave(close)}><X size={15} /></button></div><P /></div></div></div>
 }
